@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.2] - 2026-12-06
+
+- Calendar view for Bases: outfits are listed at the bottom of each day again. All-day events and visits still come first, then timed entries.
+
 ## [1.5.1] - 2026-12-06
 
 - Calendar view for Bases: all-day entries (all-day events, and visits and outfits without a time) are now listed first on each day, before the timed ones.

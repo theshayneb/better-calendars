@@ -181,7 +181,10 @@ export function itemsFor(note: CalendarNote, o: CalendarOptions, parseDaily: Dai
 	return [{ ...base, day: d.day, time: d.time, title: note.basename, detail: label }];
 }
 
-/** Items per day, each day sorted: all-day (no time) first by kind and title, then timed by time. */
+/** Where an item goes in its day: all-day first, then timed, outfits at the bottom. */
+const slot = (it: CalendarItem) => (it.kind === "outfit" ? 2 : it.time ? 1 : 0);
+
+/** Items per day, each day sorted: all-day (no time) first by kind and title, then timed by time, outfits last. */
 export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
 	const map = new Map<string, CalendarItem[]>();
 	for (const it of items) {
@@ -192,7 +195,7 @@ export function byDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
 	for (const day of map.values()) {
 		day.sort(
 			(a, b) =>
-				(a.time ? 1 : 0) - (b.time ? 1 : 0) ||
+				slot(a) - slot(b) ||
 				a.time.localeCompare(b.time) ||
 				KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
 				a.title.localeCompare(b.title)

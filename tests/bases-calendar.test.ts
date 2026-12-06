@@ -114,13 +114,13 @@ describe("itemsFor", () => {
 });
 
 describe("byDay and monthDays", () => {
-	it("sorts all-day items first (by kind), then timed ones by time", () => {
+	it("sorts all-day items first (by kind), then timed ones by time, outfits last", () => {
 		const items = [
 			...itemsFor(note("o.md", { Dates: ["[[2026-12-06]]"] }, ["outfit"]), opts(), iso),
 			...itemsFor(note("e.md", { event_id: "x", Date: "2026-12-06" }), opts(), iso),
 			...itemsFor(note("p.md", { Visits: ["2026-12-06 08:00"] }, ["place"]), opts(), iso),
 		];
-		expect(byDay(items).get("2026-12-06")!.map((i) => i.kind)).toEqual(["event", "outfit", "place"]);
+		expect(byDay(items).get("2026-12-06")!.map((i) => i.kind)).toEqual(["event", "place", "outfit"]);
 	});
 
 	it("lists an all-day event before the day's timed events", () => {
