@@ -15,6 +15,7 @@ import { BetterCalendarsSettingTab } from "./settings-tab";
 import { CalendarManager } from "./events/manager";
 import { EventImporter, EventNoteIndex } from "./events/importer";
 import { CalendarView, VIEW_TYPE_CALENDAR } from "./ui/calendar-view";
+import { BASES_CALENDAR_VIEW, BasesCalendarView, calendarOptions } from "./bases/calendar-view";
 import { ConfirmModal, CreateAheadModal } from "./ui/modals";
 import { openLocationTest } from "./checkins/location";
 import { openCheckin } from "./checkins/checkin-modal";
@@ -118,6 +119,18 @@ export default class BetterCalendarsPlugin extends Plugin {
 		this.addRibbonIcon("calendar-days", "Open calendar", () => {
 			void this.activateView();
 		});
+
+		// A "Calendar" view for Bases (returns false while the Bases core plugin is off).
+		try {
+			this.registerBasesView(BASES_CALENDAR_VIEW, {
+				name: "Calendar",
+				icon: "calendar-days",
+				factory: (controller, containerEl) => new BasesCalendarView(controller, containerEl, this),
+				options: () => calendarOptions(this),
+			});
+		} catch (e) {
+			this.recordProblem("Bases calendar view", e);
+		}
 
 		this.addCommand({
 			id: "open-calendar",

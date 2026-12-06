@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.5.0] - 2026-12-06
+
+- New "Calendar" view for Bases. In a Base, add a view and choose Calendar to see a month of:
+  - events, on their Date (through End_Date for events that last several days);
+  - places (tag `place`), once for each line in their Visits list, with the time and note of the visit;
+  - outfits (tag `outfit`), on each daily note linked in their Dates list;
+  - other notes with a Date property, if you turn them on; they're labelled by their folder or first tag.
+- Each kind has its own icon and color. Tap a day to list what's on it, and tap an entry to open the note. The chips at the top hide or show a kind. The Base's filters decide which notes are included.
+- The view's settings (in the Base's view options) let you turn each kind on or off and change the tag or property names.
+- Needs Obsidian 1.10 or newer, with the Bases core plugin on.
+
 ## [1.4.3] - 2026-11-27
 
 - The settings page opens even if part of it fails: that part shows the error instead, and the rest is drawn. Before, an error anywhere (for example a remembered category tag saved without a name) kept the whole page from opening, with no message on a phone.

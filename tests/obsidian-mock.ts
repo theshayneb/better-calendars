@@ -171,3 +171,22 @@ export class PluginSettingTab {
 		this.hidden++;
 	}
 }
+export const setIcon = (el: HTMLElement, icon: string) => {
+	el.setAttribute("data-icon", icon);
+};
+export const getAllTags = (cache: { tags?: { tag: string }[]; frontmatter?: { tags?: string[] } }) => [
+	...(cache.frontmatter?.tags ?? []).map((t) => `#${t}`),
+	...(cache.tags ?? []).map((t) => t.tag),
+];
+export const Keymap = { isModEvent: (e?: MouseEvent) => Boolean(e?.ctrlKey || e?.metaKey) };
+/** Bases: the view gets `app`, `config` and `data` set by the controller. */
+export abstract class BasesView {
+	app: unknown;
+	config: unknown;
+	data: unknown;
+	constructor(controller: { app: unknown; config: unknown; data: unknown }) {
+		this.app = controller.app;
+		this.config = controller.config;
+		this.data = controller.data;
+	}
+}
