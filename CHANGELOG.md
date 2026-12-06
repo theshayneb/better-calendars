@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.1] - 2026-12-06
+
+- Calendar view for Bases: all-day entries (all-day events, and visits and outfits without a time) are now listed first on each day, before the timed ones.
+
 ## [1.5.0] - 2026-12-06
 
 - New "Calendar" view for Bases. In a Base, add a view and choose Calendar to see a month of:

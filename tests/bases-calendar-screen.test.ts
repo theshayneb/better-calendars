@@ -66,9 +66,9 @@ describe("Bases calendar view", () => {
 		expect(day.classList.contains("bc-today")).toBe(true);
 		const chips = Array.from(day.querySelectorAll(".bc-bases-chip")).map((c) => [c.className.split("bc-kind-")[1], c.textContent]);
 		expect(chips).toEqual([
+			["outfit", "Green coat"],
 			["place", "Prince Tea House"],
 			["event", "Dinner with Ana"],
-			["outfit", "Green coat"],
 		]);
 		const agenda = visibleText(container.querySelector(".bc-bases-agenda")!);
 		expect(agenda).toContain("12:30");

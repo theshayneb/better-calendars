@@ -114,13 +114,21 @@ describe("itemsFor", () => {
 });
 
 describe("byDay and monthDays", () => {
-	it("sorts timed items first, then by kind", () => {
+	it("sorts all-day items first (by kind), then timed ones by time", () => {
 		const items = [
 			...itemsFor(note("o.md", { Dates: ["[[2026-12-06]]"] }, ["outfit"]), opts(), iso),
 			...itemsFor(note("e.md", { event_id: "x", Date: "2026-12-06" }), opts(), iso),
 			...itemsFor(note("p.md", { Visits: ["2026-12-06 08:00"] }, ["place"]), opts(), iso),
 		];
-		expect(byDay(items).get("2026-12-06")!.map((i) => i.kind)).toEqual(["place", "event", "outfit"]);
+		expect(byDay(items).get("2026-12-06")!.map((i) => i.kind)).toEqual(["event", "outfit", "place"]);
+	});
+
+	it("lists an all-day event before the day's timed events", () => {
+		const items = [
+			...itemsFor(note("2026-12-06 Standup.md", { event_id: "a", Date: "2026-12-06T09:00" }), opts(), iso),
+			...itemsFor(note("2026-12-06 Birthday.md", { event_id: "b", Date: "2026-12-06", End_Date: "2026-12-06" }), opts(), iso),
+		];
+		expect(byDay(items).get("2026-12-06")!.map((i) => i.title)).toEqual(["Birthday", "Standup"]);
 	});
 
 	it("lays out whole weeks from the week start", () => {
