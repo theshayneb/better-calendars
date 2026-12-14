@@ -19,6 +19,7 @@ import {
 	PersonNote,
 	buildPeopleIndex,
 	emailsIn,
+	linkEmailEntries,
 	personKey,
 	selectAttendees,
 	syncPeople,
@@ -443,6 +444,62 @@ export class EventImporter {
 	}
 
 	/** Person notes in the People folder (or the whole vault), for linking guests. */
+	/**
+	 * Notes whose People property has guest emails that match a person
+	 * note's Email, with the link each would get. Changes nothing.
+	 */
+	findEmailLinks(): EmailLinkProposal[] {
+		const prop = this.plugin.settings.eventPeopleProperty.trim();
+		if (!prop) return [];
+		const people = this.peopleIndex("");
+		const out: EmailLinkProposal[] = [];
+		for (const file of this.app.vault.getMarkdownFiles()) {
+			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+			if (!fm || !(prop in fm)) continue;
+			const { replaced } = linkEmailEntries(stringList(fm[prop]), people);
+			if (replaced.size === 0) continue;
+			out.push({ path: file.path, changes: [...replaced].map(([from, to]) => ({ from, to })) });
+		}
+		return out.sort((a, b) => a.path.localeCompare(b.path));
+	}
+
+	/** Make the approved changes from `findEmailLinks`. Returns how many entries were linked. */
+	async applyEmailLinks(approved: EmailLinkProposal[]): Promise<number> {
+		const settings = this.plugin.settings;
+		const prop = settings.eventPeopleProperty.trim();
+		if (!prop) return 0;
+		const people = this.peopleIndex("");
+		let count = 0;
+		for (const { path, changes } of approved) {
+			const file = this.app.vault.getFileByPath(path);
+			if (!file || changes.length === 0) continue;
+			const allowed = new Map(changes.map((c) => [c.from, c.to]));
+			let done = new Map<string, string>();
+			markOwnWrite(file.path);
+			await this.app.fileManager.processFrontMatter(file, (data: Record<string, unknown>) => {
+				const result = linkEmailEntries(stringList(data[prop]), people, allowed);
+				if (result.replaced.size === 0) return;
+				data[prop] = result.list;
+				done = result.replaced;
+			});
+			count += done.size;
+			// The plugin's record of guests it added follows the new links.
+			const id: unknown = this.app.metadataCache.getFileCache(file)?.frontmatter?.[FM_EVENT_ID];
+			const record = typeof id === "string" ? settings.peopleAdded[id] : undefined;
+			if (record && done.size > 0) {
+				const byKey = new Map([...done].map(([from, to]) => [personKey(from), to]));
+				const next: string[] = [];
+				for (const v of record) {
+					const to = byKey.get(personKey(v)) ?? v;
+					if (!next.some((n) => personKey(n) === personKey(to))) next.push(to);
+				}
+				settings.peopleAdded[id as string] = next;
+			}
+		}
+		if (count > 0) await this.plugin.saveSettings();
+		return count;
+	}
+
 	private peopleIndex(sourcePath: string) {
 		const { vault, metadataCache } = this.app;
 		const folder = this.plugin.settings.peopleFolder.trim().replace(/^\/+|\/+$/g, "");
@@ -591,4 +648,15 @@ export class EventImporter {
 		}
 		return true;
 	}
+}
+
+/** One note's proposed People changes: each guest email and the link it would become. */
+export interface EmailLinkProposal {
+	path: string;
+	changes: { from: string; to: string }[];
+}
+
+function stringList(v: unknown): string[] {
+	if (Array.isArray(v)) return v.filter((x): x is string => typeof x === "string");
+	return typeof v === "string" && v.trim() ? [v] : [];
 }

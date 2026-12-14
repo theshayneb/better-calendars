@@ -350,6 +350,10 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 				});
 			});
 		new Setting(containerEl)
+			.setName("Link existing notes")
+			.setDesc("Find People entries that are a guest's email matching a person note's email property, in all notes, and link them. You review every change first.")
+			.addButton((b) => b.setButtonText("Review").onClick(() => this.plugin.openLinkPeople()));
+		new Setting(containerEl)
 			.setName("Link guests without a note")
 			.setDesc("Write guests that have no person note as links too, so you can create their note later. When off, they are plain text.")
 			.addToggle((t) =>

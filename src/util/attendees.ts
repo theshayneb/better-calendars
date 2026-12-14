@@ -38,12 +38,17 @@ export function emailsIn(frontmatter: Record<string, unknown>): string[] {
 	const out: string[] = [];
 	const add = (v: unknown) => {
 		if (Array.isArray(v)) v.forEach(add);
-		else if (typeof v === "string") for (const m of v.matchAll(EMAIL)) out.push(m[0].replace(/^mailto:/i, "").toLowerCase());
+		else if (typeof v === "string") out.push(...emailsInText(v));
 	};
 	for (const [key, value] of Object.entries(frontmatter)) {
 		if (/^e-?mails?$/i.test(key.trim())) add(value);
 	}
 	return [...new Set(out)];
+}
+
+/** The email addresses in a piece of text, lowercased. */
+export function emailsInText(text: string): string[] {
+	return Array.from(text.matchAll(EMAIL), (m) => m[0].toLowerCase());
 }
 
 export interface PeopleIndex {
@@ -181,4 +186,44 @@ export function syncPeople(current: string[], wanted: string[], added: string[])
 		added: [...added.filter((v) => wantedKeys.has(personKey(v))), ...toAdd],
 		changed: list.length !== current.length || toAdd.length > 0,
 	};
+}
+
+/**
+ * Replace People entries that are a guest's email ("bob@x.com",
+ * "[[bob@x.com]]", "Bob <bob@x.com>") with a link to the person note that
+ * has that email. Other entries are kept as they are; an entry whose person
+ * is already linked in the list is dropped instead of duplicated.
+ * `replaced` maps each old entry to its link.
+ */
+export function linkEmailEntries(
+	list: string[],
+	people: PeopleIndex,
+	/** Only make these changes (old entry → link); all when left out. */
+	approved?: Map<string, string>
+): { list: string[]; replaced: Map<string, string> } {
+	const replaced = new Map<string, string>();
+	const linkFor = (entry: string) => {
+		const emails = emailsInText(entry);
+		const person = emails.length === 1 ? people.byEmail.get(emails[0] ?? "") : undefined;
+		const link = person ? `[[${person.linktext}]]` : null;
+		if (link && approved && approved.get(entry) !== link) return null;
+		return link;
+	};
+	// Entries that stay as they are, so a new link doesn't duplicate one.
+	const kept = new Set(list.filter((e) => linkFor(e) === null).map(personKey));
+	const out: string[] = [];
+	const added = new Set<string>();
+	for (const entry of list) {
+		const link = linkFor(entry);
+		if (link === null) {
+			out.push(entry);
+			continue;
+		}
+		replaced.set(entry, link);
+		const key = personKey(link);
+		if (kept.has(key) || added.has(key)) continue;
+		added.add(key);
+		out.push(link);
+	}
+	return { list: out, replaced };
 }

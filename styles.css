@@ -705,3 +705,42 @@ textarea.bc-ci-input {
 		display: flex;
 	}
 }
+
+/* Link guest emails: review */
+.bc-link-people-bar {
+	display: flex;
+	gap: var(--size-4-2);
+	margin-bottom: var(--size-4-2);
+}
+.bc-link-people-list {
+	max-height: 55vh;
+	overflow: auto;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: var(--size-4-2);
+}
+.bc-link-people-note + .bc-link-people-note {
+	margin-top: var(--size-4-3);
+}
+.bc-link-people-title {
+	font-weight: var(--font-semibold);
+}
+.bc-link-people-row {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: var(--size-2-2);
+	padding: var(--size-2-1) 0 var(--size-2-1) var(--size-4-2);
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+.bc-link-people-from {
+	color: var(--text-muted);
+	word-break: break-all;
+}
+.bc-link-people-arrow {
+	color: var(--text-faint);
+}
+.bc-link-people-to {
+	color: var(--text-accent);
+}

@@ -101,6 +101,9 @@ class Component<T> {
 		this.inputEl.appendChild(o);
 		return this;
 	}
+	get buttonEl(): HTMLButtonElement {
+		return this.inputEl as HTMLButtonElement;
+	}
 	setButtonText(t: string) {
 		this.inputEl.textContent = t;
 		return this;
@@ -122,6 +125,7 @@ class Component<T> {
 	}
 	onClick(cb: () => unknown) {
 		this.changeCb = cb as never;
+		this.inputEl.addEventListener("click", () => void cb());
 		return this;
 	}
 }

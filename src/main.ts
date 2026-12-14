@@ -1,5 +1,6 @@
 import { Notice, Platform, Plugin, TAbstractFile, WorkspaceLeaf, apiVersion, moment } from "obsidian";
 import { DiagnosticsModal } from "./ui/diagnostics";
+import { LinkPeopleModal } from "./ui/link-people-modal";
 import type { Moment } from "moment";
 import { BetterCalendarsSettings, DEFAULT_SETTINGS, normalizeSettings } from "./settings";
 import { Data, clone, sameData, syncStep } from "./sync/merge";
@@ -159,6 +160,11 @@ export default class BetterCalendarsPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: "link-guest-emails",
+			name: "Link guest emails in People to person notes",
+			callback: () => this.openLinkPeople(),
+		});
+		this.addCommand({
 			id: "show-diagnostics",
 			name: "Show diagnostics",
 			callback: () => new DiagnosticsModal(this.app, this.diagnostics()).open(),
@@ -226,6 +232,12 @@ export default class BetterCalendarsPlugin extends Plugin {
 	}
 
 	/** Save: re-read data.json, merge this device's edits into it, and write only if that changed it. */
+	/** Review screen for turning guest emails in People into links to person notes. */
+	openLinkPeople(): void {
+		const proposals = this.importer.findEmailLinks();
+		new LinkPeopleModal(this.app, proposals, (approved) => this.importer.applyEmailLinks(approved)).open();
+	}
+
 	async saveSettings(): Promise<void> {
 		await this.syncSettings();
 	}

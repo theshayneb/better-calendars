@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.5] - 2026-12-14
+
+- New command "Link guest emails in People to person notes" (also a "Review" button in the settings, under People folder). It finds People entries in all your notes that are a guest's email matching a person note's Email property, wherever the person note is, and shows them all for review: each note, each email, and the link it would become, with a checkbox for each. Only the changes you leave ticked are made. This fixes older notes whose guests weren't linked because the person notes were outside the People folder.
+
 ## [1.5.4] - 2026-12-14
 
 - Year folders for event notes: a "/" in the file name makes folders, and variables work in the folder setting. For example, the file name `{{date:YYYY}}/{{title}} ({{date}})` puts each note in a folder for its event's year. When an event moves to another year, its note moves to that year's folder, unless you've moved the note yourself.

@@ -8,7 +8,7 @@ import {
 	withEventFrontmatter,
 } from "../src/events/with-frontmatter";
 import { CalEvent } from "../src/types";
-import { buildPeopleIndex, emailsIn, personKey, selectAttendees, syncPeople } from "../src/util/attendees";
+import { buildPeopleIndex, emailsIn, linkEmailEntries, personKey, selectAttendees, syncPeople } from "../src/util/attendees";
 
 describe("renderDailyTemplate", () => {
 	const date = moment("2026-12-24", "YYYY-MM-DD");
@@ -238,6 +238,28 @@ describe("syncPeople upgrades plain emails", () => {
 		const r = syncPeople(["bob@x.com", "[[Ann]]"], ["[[Ann]]", "[[People/Robert]]"], ["bob@x.com", "[[Ann]]"]);
 		expect(r.list).toEqual(["[[Ann]]", "[[People/Robert]]"]);
 		expect(r.added).toEqual(["[[Ann]]", "[[People/Robert]]"]);
+	});
+});
+
+describe("linkEmailEntries", () => {
+	const people = buildPeopleIndex([
+		{ linktext: "Reference/People/Robert", basename: "Robert", aliases: [], emails: ["bob@x.com"], inFolder: false },
+		{ linktext: "Ann", basename: "Ann", aliases: [], emails: ["ann@x.com"], inFolder: false },
+	]);
+
+	it("turns guest emails into links, however they're written, and leaves the rest", () => {
+		const r = linkEmailEntries(["bob@x.com", "[[Cat]]", "Ann <ANN@x.com>", "dan@x.com", "Just text"], people);
+		expect(r.list).toEqual(["[[Reference/People/Robert]]", "[[Cat]]", "[[Ann]]", "dan@x.com", "Just text"]);
+		expect([...r.replaced]).toEqual([
+			["bob@x.com", "[[Reference/People/Robert]]"],
+			["Ann <ANN@x.com>", "[[Ann]]"],
+		]);
+	});
+
+	it("doesn't duplicate a person already linked, and makes only approved changes", () => {
+		expect(linkEmailEntries(["[[Robert]]", "[[bob@x.com]]"], people).list).toEqual(["[[Robert]]"]);
+		const approved = new Map([["ann@x.com", "[[Ann]]"]]);
+		expect(linkEmailEntries(["bob@x.com", "ann@x.com"], people, approved).list).toEqual(["bob@x.com", "[[Ann]]"]);
 	});
 });
 
