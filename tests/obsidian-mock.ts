@@ -71,10 +71,21 @@ class Component<T> {
 	changeCb: ((v: T) => unknown) | null = null;
 	constructor(public inputEl: HTMLElement, initial: T) {
 		this.value = initial;
+		// Typing into a text box: tests set .value and dispatch "input".
+		if (typeof initial === "string" && inputEl instanceof HTMLInputElement) {
+			inputEl.addEventListener("input", () => {
+				this.value = inputEl.value as T;
+				void this.changeCb?.(this.value);
+			});
+		}
 	}
 	setValue(v: T) {
 		this.value = v;
+		if (typeof v === "string" && this.inputEl instanceof HTMLInputElement) this.inputEl.value = v;
 		return this;
+	}
+	getValue(): T {
+		return this.value;
 	}
 	onChange(cb: (v: T) => unknown) {
 		this.changeCb = cb;

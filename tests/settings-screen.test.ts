@@ -103,4 +103,33 @@ describe("settings screen", () => {
 		// About 0.2 s in jsdom; generous, so a slow test machine doesn't fail a release.
 		expect(performance.now() - start).toBeLessThan(5000);
 	});
+
+	it("Days ahead takes 180 typed digit by digit, and a too-big number becomes the maximum", () => {
+		const t = tab({});
+		document.body.appendChild(t.containerEl);
+		t.display();
+		const row = Array.from(t.containerEl.querySelectorAll(".setting-item")).find((r) =>
+			r.querySelector(".setting-item-name")?.textContent === "Days ahead"
+		)!;
+		const box = row.querySelector("input")!;
+		const type = (text: string) => {
+			box.value = text;
+			box.dispatchEvent(new Event("input"));
+		};
+		type("1");
+		type("18");
+		type("180");
+		box.dispatchEvent(new Event("blur"));
+		expect(t.fake.settings.importDaysAhead).toBe(180);
+		expect(box.value).toBe("180");
+		type("99999");
+		box.dispatchEvent(new Event("blur"));
+		expect(t.fake.settings.importDaysAhead).toBe(3650);
+		expect(box.value).toBe("3650");
+		type("");
+		box.dispatchEvent(new Event("blur"));
+		expect(t.fake.settings.importDaysAhead).toBe(3650);
+		expect(box.value).toBe("3650");
+		t.containerEl.remove();
+	});
 });

@@ -154,4 +154,22 @@ describe("parseICS", () => {
 		);
 		expect(events).toHaveLength(0);
 	});
+
+	it("keeps every day of a daily event across a 10-year window", () => {
+		const events = parseICS(
+			ics(`
+				BEGIN:VEVENT
+				UID:daily@test
+				DTSTART:20200101T090000Z
+				DTEND:20200101T093000Z
+				RRULE:FREQ=DAILY
+				SUMMARY:Stretch
+				END:VEVENT
+			`),
+			{ calendar, windowStart: new Date(Date.UTC(2026, 11, 14)), windowEnd: new Date(Date.UTC(2036, 11, 14)) }
+		);
+		expect(events.length).toBe(3653);
+		expect(new Set(events.map((e) => e.id)).size).toBe(3653);
+	});
 });
+

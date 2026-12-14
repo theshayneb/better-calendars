@@ -1,6 +1,6 @@
 import { App, Notice, PluginSettingTab, Setting, moment } from "obsidian";
 import type BetterCalendarsPlugin from "./main";
-import { WeekStart } from "./settings";
+import { MAX_DAYS_AHEAD, WeekStart } from "./settings";
 import { AttendeeFilter, AttendeeFormat } from "./util/attendees";
 import { CalendarSource } from "./types";
 import { CalendarEditModal, ConfirmModal } from "./ui/modals";
@@ -83,6 +83,21 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					set(n);
 					await save();
 				});
+				// Out of range when leaving the box: use the nearest allowed value
+				// (before, "180" with a max of 90 silently kept "18").
+				t.inputEl.addEventListener("blur", () => {
+					const n = parseInt(t.getValue(), 10);
+					if (!Number.isFinite(n)) {
+						t.setValue(String(get()));
+						return;
+					}
+					const clamped = Math.min(max, Math.max(min, n));
+					if (clamped !== get()) {
+						set(clamped);
+						void save();
+					}
+					t.setValue(String(clamped));
+				});
 			});
 
 		const section = (name: string, draw: () => void) => this.pwSection(name, draw);
@@ -153,11 +168,11 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 		intSetting(
 			new Setting(containerEl)
 				.setName("Days ahead")
-				.setDesc("Import events from today up to this many days ahead."),
+				.setDesc("Import events from today up to this many days ahead (up to 3650, about 10 years). A long range creates many notes on the first run."),
 			() => settings.importDaysAhead,
 			(n) => (settings.importDaysAhead = n),
 			0,
-			90
+			MAX_DAYS_AHEAD
 		);
 		intSetting(
 			new Setting(containerEl)

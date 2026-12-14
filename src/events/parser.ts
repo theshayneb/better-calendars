@@ -10,11 +10,12 @@ const MEETING_URL_PATTERNS: RegExp[] = [
 
 const GENERIC_URL = /https?:\/\/[^\s"'<>]+/i;
 
-const MAX_RECURRENCE_OCCURRENCES = 500;
+// Enough for a daily event across the longest import range (10 years).
+const MAX_RECURRENCE_OCCURRENCES = 4_000;
 // Unseeded iterators start at DTSTART, so a years-old daily event can have
 // thousands of pre-window occurrences to skip. Skips are bounded separately
 // from emitted occurrences so old events don't exhaust the budget (PR #9).
-const MAX_RECURRENCE_ITERATIONS = 10_000;
+const MAX_RECURRENCE_ITERATIONS = 40_000;
 
 /**
  * Microsoft/Outlook uses proprietary timezone labels that ical.js does not

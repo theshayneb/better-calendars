@@ -113,6 +113,9 @@ export interface QueuedSwarmCheckin {
 	lastError: string;
 }
 
+/** Longest import range in days (about 10 years). */
+export const MAX_DAYS_AHEAD = 3650;
+
 export const DEFAULT_SETTINGS: BetterCalendarsSettings = {
 	weekStart: "locale",
 	showWeekNumbers: false,

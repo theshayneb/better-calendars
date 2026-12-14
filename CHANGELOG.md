@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.5.3] - 2026-12-14
+
+- "Days ahead" now goes up to 3650 days (about 10 years); the limit was 90. Typing a bigger number used to keep only the digits typed before it went over (180 became 18). Now a number that's too big becomes the maximum when you leave the box, and the box shows what was saved.
+- Repeating events are no longer cut off after 500 occurrences, so a daily event gets a note for every day of a long range.
+
 ## [1.5.2] - 2026-12-06
 
 - Calendar view for Bases: outfits are listed at the bottom of each day again. All-day events and visits still come first, then timed entries.
