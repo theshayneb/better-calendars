@@ -20,6 +20,30 @@ export interface PersonNote {
 	basename: string;
 	aliases: string[];
 	emails: string[];
+	/**
+	 * In the People folder. Notes elsewhere are matched by email only, so a
+	 * stray note that happens to share a guest's name isn't linked.
+	 */
+	inFolder?: boolean;
+}
+
+const EMAIL = /[^\s<>()"'[\],;:]+@[^\s<>()"'[\],;:]+\.[^\s<>()"'[\],;:]+/g;
+
+/**
+ * The email addresses in a note's frontmatter: every property named Email,
+ * E-mail, Emails (any capitalization), one value or a list, written plainly,
+ * as "Name <a@b.com>", or as a mailto: link.
+ */
+export function emailsIn(frontmatter: Record<string, unknown>): string[] {
+	const out: string[] = [];
+	const add = (v: unknown) => {
+		if (Array.isArray(v)) v.forEach(add);
+		else if (typeof v === "string") for (const m of v.matchAll(EMAIL)) out.push(m[0].replace(/^mailto:/i, "").toLowerCase());
+	};
+	for (const [key, value] of Object.entries(frontmatter)) {
+		if (/^e-?mails?$/i.test(key.trim())) add(value);
+	}
+	return [...new Set(out)];
 }
 
 export interface PeopleIndex {
@@ -34,16 +58,19 @@ export function buildPeopleIndex(notes: PersonNote[]): PeopleIndex {
 		const k = key.trim().toLowerCase();
 		if (k && !map.has(k)) map.set(k, note);
 	};
-	for (const note of notes) {
+	// People-folder notes first, so they win when an email is in two notes.
+	const ordered = [...notes.filter((n) => n.inFolder !== false), ...notes.filter((n) => n.inFolder === false)];
+	for (const note of ordered) {
+		for (const e of note.emails) add(index.byEmail, e, note);
+		if (note.inFolder === false) continue;
 		add(index.byName, note.basename, note);
 		for (const a of note.aliases) add(index.byAlias, a, note);
-		for (const e of note.emails) add(index.byEmail, e, note);
 	}
 	return index;
 }
 
 export function findPerson(a: Attendee, index: PeopleIndex): PersonNote | null {
-	const email = a.email.toLowerCase();
+	const email = a.email.replace(/^mailto:/i, "").trim().toLowerCase();
 	const name = a.name.trim().toLowerCase();
 	return (
 		(email && index.byEmail.get(email)) ||

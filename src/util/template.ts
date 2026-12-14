@@ -151,6 +151,27 @@ export function sanitizeFilename(name: string): string {
 		.trim();
 }
 
+/**
+ * Where an event note goes. Variables work in the folder and the file name,
+ * and "/" in the file name makes subfolders: "{{date:YYYY}}/{{title}}" files
+ * notes under their event's year. Values are cleaned for file names (a "/" in
+ * a title doesn't make a folder); folder parts without variables are kept as
+ * typed, so existing folders keep matching.
+ */
+export function eventNotePath(
+	folderPattern: string,
+	namePattern: string,
+	ctx: EventTemplateContext
+): { folder: string; name: string } {
+	const part = (segment: string) =>
+		segment.includes("{{") ? sanitizeFilename(renderEventTemplate(segment, ctx)) : segment.trim();
+	const folderParts = folderPattern.split("/").map(part);
+	const nameParts = namePattern.split("/");
+	const name = sanitizeFilename(renderEventTemplate(nameParts.pop() ?? "", ctx));
+	const folder = [...folderParts, ...nameParts.map(part)].filter(Boolean).join("/");
+	return { folder, name };
+}
+
 export const DEFAULT_EVENT_TEMPLATE = `---
 Date: {{date}}
 time: {{time}}

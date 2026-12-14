@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import moment from "moment";
-import { renderDailyTemplate, renderEventTemplate, sanitizeFilename } from "../src/util/template";
+import { eventNotePath, renderDailyTemplate, renderEventTemplate, sanitizeFilename } from "../src/util/template";
 import {
 	fillEmptyProperties,
 	findIsoDate,
@@ -8,7 +8,7 @@ import {
 	withEventFrontmatter,
 } from "../src/events/with-frontmatter";
 import { CalEvent } from "../src/types";
-import { buildPeopleIndex, personKey, selectAttendees, syncPeople } from "../src/util/attendees";
+import { buildPeopleIndex, emailsIn, personKey, selectAttendees, syncPeople } from "../src/util/attendees";
 
 describe("renderDailyTemplate", () => {
 	const date = moment("2026-12-24", "YYYY-MM-DD");
@@ -61,6 +61,27 @@ describe("renderEventTemplate", () => {
 			{ text: "bob@x.com", link: "bob@x.com" },
 		],
 		dailyNoteLink: "[[2026-10-12]]" };
+
+	it("files notes in year folders: '/' in the file name makes folders, variables work in the folder", () => {
+		const folder = "Planning & Productivity/Calendar";
+		expect(eventNotePath(folder, "{{date:YYYY}}/{{title}} ({{date}})", ctx)).toEqual({
+			folder: "Planning & Productivity/Calendar/2026",
+			name: "Team sync (2026-10-12)",
+		});
+		expect(eventNotePath(`${folder}/{{date:YYYY}}`, "{{title}} ({{date}})", ctx)).toEqual({
+			folder: "Planning & Productivity/Calendar/2026",
+			name: "Team sync (2026-10-12)",
+		});
+		expect(eventNotePath("", "{{date:YYYY}}/{{date:MM}}/{{title}}", ctx)).toEqual({
+			folder: "2026/10",
+			name: "Team sync",
+		});
+		// A "/" in the title doesn't make a folder.
+		const slashed = { ...ctx, event: { ...event, title: "Q4/Q1 review" } };
+		expect(eventNotePath("Events", "{{title}}", slashed)).toEqual({ folder: "Events", name: "Q4 Q1 review" });
+		// No pattern change: same as before.
+		expect(eventNotePath("Events", "{{date}} {{title}}", ctx)).toEqual({ folder: "Events", name: "2026-10-12 Team sync" });
+	});
 
 	it("fills the variables", () => {
 		expect(
@@ -172,6 +193,34 @@ describe("selectAttendees", () => {
 		]);
 	});
 
+	it("matches by Email in any folder, but by name only in the People folder", () => {
+		const people = buildPeopleIndex([
+			{ linktext: "Contacts/Robert Smith", basename: "Robert Smith", aliases: [], emails: ["bob@x.com"], inFolder: false },
+			{ linktext: "Projects/Ann Lee", basename: "Ann Lee", aliases: [], emails: [], inFolder: false },
+		]);
+		expect(selectAttendees(list, { ...opts, filter: "accepted" }, people).map((a) => a.link)).toEqual([
+			"Ann Lee",
+			"[[Contacts/Robert Smith]]",
+		]);
+		// A People-folder note wins over another note with the same email.
+		const both = buildPeopleIndex([
+			{ linktext: "Old/Bob", basename: "Bob", aliases: [], emails: ["bob@x.com"], inFolder: false },
+			{ linktext: "People/Robert", basename: "Robert", aliases: [], emails: ["bob@x.com"], inFolder: true },
+		]);
+		expect(selectAttendees(list, { ...opts, filter: "accepted" }, both).map((a) => a.link)).toContain("[[People/Robert]]");
+	});
+
+	it("reads emails however they're written in the Email property", () => {
+		expect(emailsIn({ Email: "Ann@X.com" })).toEqual(["ann@x.com"]);
+		expect(emailsIn({ email: ["a@x.com", "mailto:b@y.org"], "E-mail": "Bob Lee <bob@z.co.uk>" })).toEqual([
+			"a@x.com",
+			"b@y.org",
+			"bob@z.co.uk",
+		]);
+		expect(emailsIn({ EMAILS: "[c@x.com](mailto:c@x.com)" })).toEqual(["c@x.com"]);
+		expect(emailsIn({ Email: "", Emails: null, Phone: "d@x.com" })).toEqual([]);
+	});
+
 	it("filters by reply, leaves out excluded people, can link unmatched guests", () => {
 		expect(
 			selectAttendees(
@@ -181,6 +230,14 @@ describe("selectAttendees", () => {
 			).map((a) => a.link)
 		).toEqual(["[[ann@x.com]]", "[[bob@x.com]]"]);
 		expect(selectAttendees(list, { ...opts, filter: "all" }, null)).toHaveLength(5);
+	});
+});
+
+describe("syncPeople upgrades plain emails", () => {
+	it("replaces an email the plugin wrote with the person note's link", () => {
+		const r = syncPeople(["bob@x.com", "[[Ann]]"], ["[[Ann]]", "[[People/Robert]]"], ["bob@x.com", "[[Ann]]"]);
+		expect(r.list).toEqual(["[[Ann]]", "[[People/Robert]]"]);
+		expect(r.added).toEqual(["[[Ann]]", "[[People/Robert]]"]);
 	});
 });
 

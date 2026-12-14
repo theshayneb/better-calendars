@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.5.4] - 2026-12-14
+
+- Year folders for event notes: a "/" in the file name makes folders, and variables work in the folder setting. For example, the file name `{{date:YYYY}}/{{title}} ({{date}})` puts each note in a folder for its event's year. When an event moves to another year, its note moves to that year's folder, unless you've moved the note yourself.
+- Guests are linked to your person notes by their Email property wherever those notes are, not only in the People folder. (Name and alias matching still uses the People folder only.) Emails are read however they're written: one or a list, "Name <a@b.com>", or a mailto: link. Event notes that got a plain email before are updated to the link on the next import.
+
 ## [1.5.3] - 2026-12-14
 
 - "Days ahead" now goes up to 3650 days (about 10 years); the limit was 90. Typing a bigger number used to keep only the digits typed before it went over (180 became 18). Now a number that's too big becomes the maximum when you leave the box, and the box shows what was saved.

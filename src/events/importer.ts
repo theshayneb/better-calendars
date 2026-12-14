@@ -1,4 +1,4 @@
-import { App, Notice, TFile, moment } from "obsidian";
+import { App, Notice, TFile, moment, normalizePath } from "obsidian";
 import type BetterCalendarsPlugin from "../main";
 import { CalEvent, CalendarSource } from "../types";
 import { dailyNoteConfig, dailyNoteLink } from "../daily/daily-notes";
@@ -7,6 +7,7 @@ import {
 	EventTemplateContext,
 	eventEndDate,
 	renderEventTemplate,
+	eventNotePath,
 	sanitizeFilename,
 } from "../util/template";
 import { createNote } from "../util/templater";
@@ -17,6 +18,7 @@ import {
 	AttendeeText,
 	PersonNote,
 	buildPeopleIndex,
+	emailsIn,
 	personKey,
 	selectAttendees,
 	syncPeople,
@@ -238,13 +240,30 @@ export class EventImporter {
 		await create();
 	}
 
+	/** The folder and file name patterns for a calendar's notes. */
+	private pwPatterns(calendar: CalendarSource): { folderPattern: string; pattern: string } {
+		const settings = this.plugin.settings;
+		return {
+			folderPattern: (calendar.folder || settings.eventFolder).trim(),
+			pattern: calendar.titlePattern.trim() || settings.eventTitlePattern.trim() || "{{date}} {{title}}",
+		};
+	}
+
+	/** The folder an event's note goes in when it starts at `start` (guest variables empty). */
+	private pwFolderFor(event: CalEvent, calendar: CalendarSource, start: Date): string {
+		const { folderPattern, pattern } = this.pwPatterns(calendar);
+		const end = new Date(start.getTime() + (event.end.getTime() - event.start.getTime()));
+		return eventNotePath(folderPattern, pattern, {
+			event: { ...event, start, end },
+			calendarName: calendar.name,
+			attendees: [],
+			dailyNoteLink: "",
+		}).folder;
+	}
+
 	async createNote(event: CalEvent, calendar: CalendarSource): Promise<TFile> {
 		const settings = this.plugin.settings;
-		const folder = (calendar.folder || settings.eventFolder).trim();
-		const pattern =
-			calendar.titlePattern.trim() ||
-			settings.eventTitlePattern.trim() ||
-			"{{date}} {{title}}";
+		const { folderPattern, pattern } = this.pwPatterns(calendar);
 		const templatePath = (calendar.template || settings.eventTemplate).trim();
 
 		let template = DEFAULT_EVENT_TEMPLATE;
@@ -259,6 +278,9 @@ export class EventImporter {
 			}
 		}
 
+		// The folder is needed to match guests to person notes, so it's worked
+		// out first (guest variables are empty in folder names).
+		const folder = this.pwFolderFor(event, calendar, event.start);
 		const ctx: EventTemplateContext = {
 			event,
 			calendarName: calendar.name,
@@ -268,8 +290,7 @@ export class EventImporter {
 				moment(event.start)
 			),
 		};
-		const name =
-			sanitizeFilename(renderEventTemplate(pattern, ctx)) || "Untitled event";
+		const name = eventNotePath(folderPattern, pattern, ctx).name || "Untitled event";
 		let path = joinPath(folder, `${name}.md`);
 
 		// Already there (e.g. created on another device and synced before
@@ -360,6 +381,11 @@ export class EventImporter {
 					event.attendees.length > 0 ? this.peopleIndex(note.path) : null
 				).flatMap((a) => [personKey(a.link), personKey(a.text)])
 			);
+			// Also their plain email and name, so an email written before a
+			// person note existed is replaced by the link, not kept beside it.
+			for (const a of event.attendees) {
+				for (const v of [a.email, a.name]) if (v) guests.add(personKey(v));
+			}
 			added = current.filter((v) => guests.has(personKey(v)));
 		}
 
@@ -422,23 +448,23 @@ export class EventImporter {
 		const folder = this.plugin.settings.peopleFolder.trim().replace(/^\/+|\/+$/g, "");
 		const notes: PersonNote[] = [];
 		for (const file of vault.getMarkdownFiles()) {
-			if (folder && !file.path.startsWith(`${folder}/`)) continue;
+			const inFolder = !folder || file.path.startsWith(`${folder}/`);
 			const fm = metadataCache.getFileCache(file)?.frontmatter ?? {};
+			const emails = emailsIn(fm);
+			// Outside the People folder only a note with an email can match.
+			if (!inFolder && emails.length === 0) continue;
 			const list = (v: unknown): string[] =>
 				Array.isArray(v)
 					? v.filter((x): x is string => typeof x === "string")
 					: typeof v === "string"
 						? [v]
 						: [];
-			const emails: string[] = [];
-			for (const [key, value] of Object.entries(fm)) {
-				if (/^e-?mails?$/i.test(key)) emails.push(...list(value));
-			}
 			notes.push({
 				linktext: metadataCache.fileToLinktext(file, sourcePath, true),
 				basename: file.basename,
 				aliases: [...list(fm.aliases), ...list(fm.alias)],
-				emails: emails.map((e) => e.replace(/^mailto:/i, "").trim()),
+				emails,
+				inFolder,
 			});
 		}
 		return buildPeopleIndex(notes);
@@ -489,6 +515,27 @@ export class EventImporter {
 		if (dateMoved && oldDate && note.basename.includes(oldDate)) {
 			await this.renameNote(note, event, note.basename.split(oldDate).join(newDate));
 		}
+		if (dateMoved && oldDate) await this.pwFollowFolder(note, event, oldDate);
+	}
+
+	/**
+	 * The event moved to a date whose folder is different (e.g. another year
+	 * with "{{date:YYYY}}/..."): move the note along, but only if it's still in
+	 * the folder the plugin would have picked for the old date.
+	 */
+	private async pwFollowFolder(note: TFile, event: CalEvent, oldDate: string): Promise<void> {
+		const calendar = this.calendarFor(event);
+		if (!calendar) return;
+		const time = moment(event.start).format("HH:mm");
+		const oldStart = moment(`${oldDate} ${time}`, "YYYY-MM-DD HH:mm").toDate();
+		const from = normalizePath(this.pwFolderFor(event, calendar, oldStart) || "/");
+		const to = this.pwFolderFor(event, calendar, event.start);
+		const parent = note.parent?.path ?? "/";
+		if (from === normalizePath(to || "/") || normalizePath(parent) !== from) return;
+		if (to) await ensureFolder(this.app, to);
+		const target = uniquePath(this.app, joinPath(to, note.name));
+		markOwnWrite(note.path, target);
+		await this.app.fileManager.renameFile(note, target);
 	}
 
 	/** Rename a note in its folder, keeping the record of its plugin-given name current. */

@@ -197,7 +197,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 		);
 		new Setting(containerEl)
 			.setName("Folder")
-			.setDesc("Default folder for event notes.")
+			.setDesc("Default folder for event notes. Variables work here too: Events/{{date:YYYY}} files each note under its event's year.")
 			.addText((t) => {
 				t.setPlaceholder("Events").setValue(settings.eventFolder).onChange(async (v) => {
 					settings.eventFolder = v.trim();
@@ -227,7 +227,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 		tpl.descEl.appendText(". Dates take a format, e.g. {{start:h:mm A}}.");
 		new Setting(containerEl)
 			.setName("File name")
-			.setDesc("File name pattern for event notes, using the same variables.")
+			.setDesc("File name pattern for event notes, using the same variables. A / makes subfolders: {{date:YYYY}}/{{title}} puts each note in a folder for its year.")
 			.addText((t) =>
 				t.setValue(settings.eventTitlePattern).onChange(async (v) => {
 					settings.eventTitlePattern = v.trim() || "{{date}} {{title}}";
@@ -336,7 +336,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			);
 		new Setting(containerEl)
 			.setName("People folder")
-			.setDesc("Guests are linked to a note in this folder when its name, one of its aliases, or its email property matches. Empty searches the whole vault.")
+			.setDesc("Guests are linked to a note in this folder when its name or one of its aliases matches. A note anywhere in the vault whose Email property matches the guest's email is linked too. Empty searches the whole vault.")
 			.addText((t) => {
 				t.setPlaceholder("People")
 					.setValue(settings.peopleFolder)
