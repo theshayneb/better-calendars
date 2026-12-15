@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.5.6] - 2026-12-15
+
+- New command "Move event notes into their folders" (also a "Review" button in the settings, under File name). The folder and file name settings are only used when a note is created, so notes made before you switched to year folders stayed where they were. This lists the event notes still in the plain event folder, each with the folder it would get now (such as `Calendar/2027`), with a checkbox for each. Only the ticked notes move. Notes you've put somewhere else yourself aren't listed.
+- The File name setting now says that a calendar with its own file name uses that instead.
+
 ## [1.5.5] - 2026-12-14
 
 - New command "Link guest emails in People to person notes" (also a "Review" button in the settings, under People folder). It finds People entries in all your notes that are a guest's email matching a person note's Email property, wherever the person note is, and shows them all for review: each note, each email, and the link it would become, with a checkbox for each. Only the changes you leave ticked are made. This fixes older notes whose guests weren't linked because the person notes were outside the People folder.

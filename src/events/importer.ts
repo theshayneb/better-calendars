@@ -445,6 +445,90 @@ export class EventImporter {
 
 	/** Person notes in the People folder (or the whole vault), for linking guests. */
 	/**
+	 * Event notes that aren't in the folder the current folder and file name
+	 * settings give them (e.g. made before "{{date:YYYY}}/..." was set). Only
+	 * notes still in the plain event folder are proposed; notes you put
+	 * somewhere else are left alone. Changes nothing.
+	 */
+	findFolderMoves(): FolderMoveProposal[] {
+		const settings = this.plugin.settings;
+		const byId = new Map(this.plugin.manager.allEvents().map((e) => [e.id, e]));
+		const blank: CalendarSource = {
+			id: "",
+			name: "",
+			url: "",
+			color: "",
+			enabled: true,
+			autoImport: true,
+			folder: "",
+			template: "",
+			titlePattern: "",
+			excludeAllDay: false,
+		};
+		const calendars = [...settings.calendars, blank];
+		const out: FolderMoveProposal[] = [];
+		for (const file of this.app.vault.getMarkdownFiles()) {
+			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+			const id: unknown = fm?.[FM_EVENT_ID];
+			if (!fm || typeof id !== "string" || !id) continue;
+			const prop = settings.eventDateProperty.trim();
+			const day = findIsoDate(prop ? fm[prop] : undefined) ?? findIsoDate(fm.event_date);
+			if (!day) continue;
+			const known = byId.get(id);
+			const start = moment(day, "YYYY-MM-DD").toDate();
+			const event: CalEvent = known
+				? { ...known, start, end: start }
+				: {
+						id,
+						uid: id,
+						recurring: false,
+						calendarId: "",
+						title: settings.noteNames[id]?.title ?? file.basename,
+						start,
+						end: start,
+						allDay: true,
+						location: "",
+						description: "",
+						organizer: "",
+						attendees: [],
+						meetingUrl: "",
+					};
+			const parent = normalizePath(file.parent?.path ?? "/");
+			// The note's calendar when it's known; otherwise the first calendar
+			// whose plain folder the note is in (the main settings last).
+			const own = known ? this.calendarFor(known) : undefined;
+			const candidates = own ? [own] : calendars;
+			for (const calendar of candidates) {
+				const { folderPattern } = this.pwPatterns(calendar);
+				const plain = normalizePath(
+					eventNotePath(folderPattern, "x", { event, calendarName: calendar.name, attendees: [], dailyNoteLink: "" })
+						.folder || "/"
+				);
+				if (plain !== parent) continue;
+				const to = this.pwFolderFor(event, calendar, start);
+				if (normalizePath(to || "/") !== parent) out.push({ path: file.path, to });
+				break;
+			}
+		}
+		return out.sort((a, b) => a.to.localeCompare(b.to) || a.path.localeCompare(b.path));
+	}
+
+	/** Move the approved notes. Returns how many moved. */
+	async applyFolderMoves(approved: FolderMoveProposal[]): Promise<number> {
+		let count = 0;
+		for (const { path, to } of approved) {
+			const file = this.app.vault.getFileByPath(path);
+			if (!file) continue;
+			if (to) await ensureFolder(this.app, to);
+			const target = uniquePath(this.app, joinPath(to, file.name));
+			markOwnWrite(file.path, target);
+			await this.app.fileManager.renameFile(file, target);
+			count++;
+		}
+		return count;
+	}
+
+	/**
 	 * Notes whose People property has guest emails that match a person
 	 * note's Email, with the link each would get. Changes nothing.
 	 */
@@ -659,4 +743,11 @@ export interface EmailLinkProposal {
 function stringList(v: unknown): string[] {
 	if (Array.isArray(v)) return v.filter((x): x is string => typeof x === "string");
 	return typeof v === "string" && v.trim() ? [v] : [];
+}
+
+/** An event note and the folder the current settings give it. */
+export interface FolderMoveProposal {
+	path: string;
+	/** Target folder ("" for the vault root). */
+	to: string;
 }

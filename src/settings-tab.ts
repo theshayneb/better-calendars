@@ -227,13 +227,17 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 		tpl.descEl.appendText(". Dates take a format, e.g. {{start:h:mm A}}.");
 		new Setting(containerEl)
 			.setName("File name")
-			.setDesc("File name pattern for event notes, using the same variables. A / makes subfolders: {{date:YYYY}}/{{title}} puts each note in a folder for its year.")
+			.setDesc("File name pattern for event notes, using the same variables. A / makes subfolders: {{date:YYYY}}/{{title}} puts each note in a folder for its year. Used for new notes; a calendar with its own file name uses that. To move notes made before, use the button below.")
 			.addText((t) =>
 				t.setValue(settings.eventTitlePattern).onChange(async (v) => {
 					settings.eventTitlePattern = v.trim() || "{{date}} {{title}}";
 					await save();
 				})
 			);
+		new Setting(containerEl)
+			.setName("Move existing event notes")
+			.setDesc("Move event notes made before you changed the folder or file name into the folders they'd get now. You review every note first.")
+			.addButton((b) => b.setButtonText("Review").onClick(() => this.plugin.openMoveNotes()));
 		new Setting(containerEl)
 			.setName("Date property")
 			.setDesc("Property that holds the event's date. If your template doesn't set it, it is added. When an event moves to another day, this property and the file name are updated.")

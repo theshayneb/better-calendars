@@ -1,6 +1,7 @@
 import { Notice, Platform, Plugin, TAbstractFile, WorkspaceLeaf, apiVersion, moment } from "obsidian";
 import { DiagnosticsModal } from "./ui/diagnostics";
 import { LinkPeopleModal } from "./ui/link-people-modal";
+import { MoveNotesModal } from "./ui/move-notes-modal";
 import type { Moment } from "moment";
 import { BetterCalendarsSettings, DEFAULT_SETTINGS, normalizeSettings } from "./settings";
 import { Data, clone, sameData, syncStep } from "./sync/merge";
@@ -160,6 +161,11 @@ export default class BetterCalendarsPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: "move-event-notes",
+			name: "Move event notes into their folders",
+			callback: () => this.openMoveNotes(),
+		});
+		this.addCommand({
 			id: "link-guest-emails",
 			name: "Link guest emails in People to person notes",
 			callback: () => this.openLinkPeople(),
@@ -232,6 +238,12 @@ export default class BetterCalendarsPlugin extends Plugin {
 	}
 
 	/** Save: re-read data.json, merge this device's edits into it, and write only if that changed it. */
+	/** Review screen for moving event notes into the folders the settings give them. */
+	openMoveNotes(): void {
+		const proposals = this.importer.findFolderMoves();
+		new MoveNotesModal(this.app, proposals, (approved) => this.importer.applyFolderMoves(approved)).open();
+	}
+
 	/** Review screen for turning guest emails in People into links to person notes. */
 	openLinkPeople(): void {
 		const proposals = this.importer.findEmailLinks();

@@ -61,3 +61,32 @@ describe("link guest emails review", () => {
 		expect(visibleText(open([]).el)).toContain("Nothing to link");
 	});
 });
+
+import { MoveNotesModal } from "../src/ui/move-notes-modal";
+
+describe("move event notes review", () => {
+	it("lists each note with its new folder and moves only the ticked ones", async () => {
+		const moved: string[][] = [];
+		const modal = new MoveNotesModal(
+			{} as never,
+			[
+				{ path: "Calendar/Dinner (2026-11-02).md", to: "Calendar/2026" },
+				{ path: "Calendar/Book club (2027-01-25).md", to: "Calendar/2027" },
+			],
+			async (a) => {
+				moved.push(a.map((p) => p.path));
+				return a.length;
+			}
+		);
+		document.body.appendChild(modal.contentEl);
+		modal.open();
+		const el = modal.contentEl;
+		expect(visibleText(el)).toContain("Book club (2027-01-25) → Calendar/2027/");
+		el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[0]!.click();
+		const button = Array.from(el.querySelectorAll("button")).find((b) => b.textContent?.startsWith("Move"))!;
+		expect(button.textContent).toBe("Move 1 note");
+		button.click();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(moved).toEqual([["Calendar/Book club (2027-01-25).md"]]);
+	});
+});
