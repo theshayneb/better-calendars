@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.0] - 2026-12-15
+
+- Steps from Google Health: each day's step total from the Google Health API (Fitbit and Pixel Watch, plus phone steps counted by the Fitbit app) goes into the Steps property of that day's daily note.
+  - At 11:59 pm, on the device with "Run background tasks on this device" on, while Obsidian is open. Later background runs correct the past week if more steps synced afterwards, and fill in days that were missed.
+  - Only into daily notes that exist, and never over a number you typed: only an empty Steps, or one still holding the number the plugin wrote, is filled in or updated.
+  - Set up in the settings under Steps: your Google Cloud OAuth client ID and secret, Sign in, then paste the address Google sends you to. If the sign-in stops working, the settings say so.
+  - New command "Fill in steps from Google Health" (also a button in the settings): today and the past 7 days, right away, on any device.
+
 ## [1.5.6] - 2026-12-15
 
 - New command "Move event notes into their folders" (also a "Review" button in the settings, under File name). The folder and file name settings are only used when a note is created, so notes made before you switched to year folders stayed where they were. This lists the event notes still in the plain event folder, each with the folder it would get now (such as `Calendar/2027`), with a checkbox for each. Only the ticked notes move. Notes you've put somewhere else yourself aren't listed.

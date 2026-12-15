@@ -3,6 +3,8 @@ export const BACKGROUND_KEY = "better-calendars-background";
 /** Before 1.4.0: "off" when "Import on this device" was turned off. */
 export const LEGACY_IMPORT_KEY = "better-calendars-import-here";
 export const LAST_RUN_KEY = "better-calendars-last-background-run";
+/** The day ("YYYY-MM-DD") this device last wrote steps at 11:59 pm. */
+export const STEPS_DAY_KEY = "better-calendars-steps-day";
 export const LAST_LOCATION_KEY = "better-calendars-last-location";
 
 /**

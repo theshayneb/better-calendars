@@ -69,6 +69,21 @@ export interface BetterCalendarsSettings {
 	swarmUser: string;
 	/** Folder of place notes. */
 	placesFolder: string;
+
+	// Steps (Google Health API)
+	/** Write each day's step total into its daily note. */
+	stepsEnabled: boolean;
+	/** Daily note property for the step total. */
+	stepsProperty: string;
+	/** Google Cloud OAuth client ("Web application", redirect https://www.google.com). */
+	healthClientId: string;
+	healthClientSecret: string;
+	/** Google refresh token; empty when not connected. */
+	healthRefreshToken: string;
+	/** Why the last attempt failed, shown in the settings; empty when fine. */
+	healthProblem: string;
+	/** Totals the plugin wrote, by day ("YYYY-MM-DD"): only these may be updated later. */
+	stepsWritten: Record<string, number>;
 	/** Property holding "lat, lng" in place notes. */
 	geolinkProperty: string;
 	/** Daily note property listing the places of the day. */
@@ -158,6 +173,13 @@ export const DEFAULT_SETTINGS: BetterCalendarsSettings = {
 	swarmToken: "",
 	swarmUser: "",
 	placesFolder: "Planning & Productivity/Travel",
+	stepsEnabled: false,
+	stepsProperty: "Steps",
+	healthClientId: "",
+	healthClientSecret: "",
+	healthRefreshToken: "",
+	healthProblem: "",
+	stepsWritten: {},
 	geolinkProperty: "Geolink",
 	dailyPlacesProperty: "Places",
 	hideFsq: true,
@@ -217,6 +239,7 @@ export function normalizeSettings(raw: unknown): BetterCalendarsSettings {
 		swarmSkipped: arr(loaded.swarmSkipped, []),
 		swarmSkippedPlaces: arr(loaded.swarmSkippedPlaces, []),
 		ratingOptions: arr(loaded.ratingOptions, DEFAULT_SETTINGS.ratingOptions),
+		stepsWritten: obj(loaded.stepsWritten, {}),
 		nycTagAdded: true,
 	};
 	// Add "nyc" to an existing tag list once (1.1.2); removing it later sticks.

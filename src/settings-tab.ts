@@ -11,6 +11,8 @@ import { SWARM_REDIRECT, searchPlaces } from "./checkins/foursquare";
 import { disconnectSwarm, startSwarmConnect } from "./checkins/swarm";
 import { normalizeTag } from "./checkins/logic";
 import { openReview } from "./checkins/review-modal";
+import { authUrl, codeFrom } from "./health/logic";
+import { connectHealth } from "./health/steps";
 
 /** Wait this long after the last change in the settings before saving. */
 const SAVE_DELAY_MS = 800;
@@ -531,6 +533,124 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 		});
 
 		section("Check-ins", () => this.renderCheckins(save));
+		section("Steps", () => this.renderSteps(save));
+	}
+
+	private renderSteps(save: () => Promise<void>): void {
+		const { containerEl } = this;
+		const settings = this.plugin.settings;
+		new Setting(containerEl).setName("Steps").setHeading();
+		const intro = containerEl.createEl("p", { cls: "setting-item-description" });
+		intro.appendText(
+			"Writes each day's step total from the Google Health API (Fitbit and Pixel Watch, plus phone steps counted by the Fitbit app) into the daily note: at 11:59 pm, then corrected on later runs if more steps synced. Only into daily notes that exist, and never over a number you typed. Runs on the device with \"Run background tasks on this device\" on, while Obsidian is open. "
+		);
+		intro.createEl("a", { text: "Google's setup guide", href: "https://developers.google.com/health/setup" });
+		intro.appendText(".");
+
+		new Setting(containerEl)
+			.setName("Write steps into daily notes")
+			.addToggle((t) =>
+				t.setValue(settings.stepsEnabled).onChange(async (v) => {
+					settings.stepsEnabled = v;
+					await save();
+				})
+			);
+		new Setting(containerEl)
+			.setName("Steps property")
+			.setDesc("The daily note property for the step total.")
+			.addText((t) =>
+				t.setPlaceholder("Steps").setValue(settings.stepsProperty).onChange(async (v) => {
+					settings.stepsProperty = v.trim() || "Steps";
+					await save();
+				})
+			);
+		new Setting(containerEl)
+			.setName("Client ID")
+			.setDesc("From an OAuth client of type \"Web application\" in your Google Cloud project, with https://www.google.com as an authorized redirect URI.")
+			.addText((t) =>
+				t.setPlaceholder("….apps.googleusercontent.com").setValue(settings.healthClientId).onChange(async (v) => {
+					settings.healthClientId = v.trim();
+					await save();
+				})
+			);
+		new Setting(containerEl).setName("Client secret").addText((t) => {
+			t.inputEl.type = "password";
+			t.setValue(settings.healthClientSecret).onChange(async (v) => {
+				settings.healthClientSecret = v.trim();
+				await save();
+			});
+		});
+
+		const connected = Boolean(settings.healthRefreshToken);
+		const account = new Setting(containerEl)
+			.setName("Google account")
+			.setDesc(
+				settings.healthProblem
+					? settings.healthProblem
+					: connected
+						? "Connected."
+						: "Not connected. Enter the client ID and secret, press Sign in, allow access, then copy the address of the google.com page you land on and paste it below."
+			);
+		if (settings.healthProblem) account.descEl.addClass("mod-warning");
+		account.addButton((b) =>
+			b
+				.setButtonText(connected ? "Sign in again" : "Sign in")
+				.setCta()
+				.onClick(() => {
+					if (!settings.healthClientId || !settings.healthClientSecret) {
+						new Notice("Better Calendars: enter the client ID and client secret first.");
+						return;
+					}
+					window.open(authUrl(settings.healthClientId));
+				})
+		);
+		if (connected) {
+			account.addButton((b) =>
+				b.setButtonText("Disconnect").onClick(async () => {
+					settings.healthRefreshToken = "";
+					settings.healthProblem = "";
+					await this.plugin.saveSettings();
+					this.display();
+				})
+			);
+		}
+
+		let pasted = "";
+		new Setting(containerEl)
+			.setName("Finish signing in")
+			.setDesc("Paste the whole address from the google.com page (it contains code=…).")
+			.addText((t) => {
+				t.setPlaceholder("https://www.google.com/?code=…").onChange((v) => (pasted = v));
+			})
+			.addButton((b) =>
+				b.setButtonText("Connect").onClick(async () => {
+					const got = codeFrom(pasted);
+					if (!got) {
+						new Notice("Better Calendars: that address has no code in it. Sign in again and copy the whole address.");
+						return;
+					}
+					if ("error" in got) {
+						new Notice(`Better Calendars: Google said "${got.error}". Sign in again.`);
+						return;
+					}
+					b.setDisabled(true);
+					try {
+						await connectHealth(this.plugin, got.code);
+						new Notice("Better Calendars: connected to Google Health.");
+						this.display();
+					} catch (e) {
+						new Notice(`Better Calendars: couldn't connect (${e instanceof Error ? e.message : String(e)}).`, 15_000);
+						b.setDisabled(false);
+					}
+				})
+			);
+
+		if (connected) {
+			new Setting(containerEl)
+				.setName("Fill in steps now")
+				.setDesc("Today and the past 7 days, into daily notes whose steps are empty (or hold a number this plugin wrote).")
+				.addButton((b) => b.setButtonText("Fill in").onClick(() => void this.plugin.fillStepsNow()));
+		}
 	}
 
 	/**

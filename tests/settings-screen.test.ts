@@ -132,4 +132,20 @@ describe("settings screen", () => {
 		expect(box.value).toBe("3650");
 		t.containerEl.remove();
 	});
+
+	it("draws the Steps section: sign-in steps, a sign-in problem, and Fill in once connected", () => {
+		const off = tab({});
+		off.display();
+		let text = visibleText(off.containerEl);
+		expect(text).toContain("Write steps into daily notes");
+		expect(text).toContain("Not connected.");
+		expect(text).not.toContain("Fill in steps now");
+		const on = tab({ healthRefreshToken: "rt", healthProblem: "Google Health sign-in stopped working (invalid_grant). Connect again in the settings." });
+		on.display();
+		text = visibleText(on.containerEl);
+		expect(text).toContain("sign-in stopped working");
+		expect(text).toContain("Fill in steps now");
+		expect(on.fake.problems).toEqual([]);
+	});
 });
+

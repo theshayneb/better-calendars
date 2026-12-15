@@ -56,6 +56,7 @@ export const COLLECTIONS: Record<string, Kind> = {
 	impliedTags: { kind: "map" },
 	swarmSkipped: { kind: "set" },
 	swarmSkippedPlaces: { kind: "set" },
+	stepsWritten: { kind: "map" },
 	swarmQueue: {
 		kind: "list",
 		idOf: (q) => `${field(q, "device")}|${field(q, "at")}|${field(q, "venueId")}`,

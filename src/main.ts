@@ -2,6 +2,8 @@ import { Notice, Platform, Plugin, TAbstractFile, WorkspaceLeaf, apiVersion, mom
 import { DiagnosticsModal } from "./ui/diagnostics";
 import { LinkPeopleModal } from "./ui/link-people-modal";
 import { MoveNotesModal } from "./ui/move-notes-modal";
+import { HealthSignInError, syncSteps } from "./health/steps";
+import { addDays } from "./health/logic";
 import type { Moment } from "moment";
 import { BetterCalendarsSettings, DEFAULT_SETTINGS, normalizeSettings } from "./settings";
 import { Data, clone, sameData, syncStep } from "./sync/merge";
@@ -10,6 +12,7 @@ import {
 	BACKGROUND_KEY,
 	LAST_LOCATION_KEY,
 	LAST_RUN_KEY,
+	STEPS_DAY_KEY,
 	LEGACY_IMPORT_KEY,
 	backgroundOn,
 } from "./sync/background";
@@ -161,6 +164,11 @@ export default class BetterCalendarsPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: "fill-in-steps",
+			name: "Fill in steps from Google Health",
+			callback: () => void this.fillStepsNow(),
+		});
+		this.addCommand({
 			id: "move-event-notes",
 			name: "Move event notes into their folders",
 			callback: () => this.openMoveNotes(),
@@ -215,7 +223,59 @@ export default class BetterCalendarsPlugin extends Plugin {
 			// Load events for the view right away; background work waits for Sync to settle.
 			void this.refreshAndImport(false);
 			this.scheduleRefresh();
+			// Steps at 11:59 pm (looked at every 30 s; once a day, on the background device).
+			this.registerInterval(window.setInterval(() => void this.pwStepsAtMidnight(), 30_000));
 		});
+	}
+
+	/** At 11:59 pm: write today's step total, once, if this device does background work and Sync has settled. */
+	private async pwStepsAtMidnight(): Promise<void> {
+		const s = this.settings;
+		if (!s.stepsEnabled || !s.healthRefreshToken || !this.backgroundOnThisDevice()) return;
+		const now = moment();
+		if (now.hours() * 60 + now.minutes() < 23 * 60 + 59) return;
+		const today = now.format("YYYY-MM-DD");
+		if (this.app.loadLocalStorage(STEPS_DAY_KEY) === today || !this.settle.settled()) return;
+		this.app.saveLocalStorage(STEPS_DAY_KEY, today);
+		try {
+			await syncSteps(this, { days: [today] });
+		} catch (e) {
+			// The next background run fills it in (it re-checks the past days).
+			this.recordProblem("Steps at 11:59 pm", e);
+		}
+	}
+
+	/** "Fill in steps now": today and the past week, asking Google again. Works on any device. */
+	async fillStepsNow(): Promise<void> {
+		const s = this.settings;
+		if (!s.healthRefreshToken) {
+			new Notice("Better Calendars: connect Google Health first (settings, Steps).");
+			return;
+		}
+		if (!s.stepsEnabled) {
+			new Notice("Better Calendars: turn on \"Write steps into daily notes\" first.");
+			return;
+		}
+		const today = moment().format("YYYY-MM-DD");
+		const days = [today, ...Array.from({ length: 7 }, (_, i) => addDays(today, -(i + 1)))];
+		try {
+			const { written, noData } = await syncSteps(this, { days, force: true });
+			const parts = [
+				written.length
+					? `wrote steps for ${written.map((w) => `${w.day} (${w.steps})`).join(", ")}.`
+					: "no daily note needed steps.",
+			];
+			if (noData.length) parts.push(`Google had no step data for ${noData.join(", ")}.`);
+			new Notice(`Better Calendars: ${parts.join(" ")}`, 10_000);
+		} catch (e) {
+			this.recordProblem("Fill in steps", e);
+			new Notice(
+				e instanceof HealthSignInError
+					? "Better Calendars: the Google Health sign-in stopped working; connect again in the settings."
+					: `Better Calendars: couldn't get steps (${e instanceof Error ? e.message : String(e)}).`,
+				10_000
+			);
+		}
 	}
 
 	onunload(): void {
@@ -545,6 +605,14 @@ export default class BetterCalendarsPlugin extends Plugin {
 			}
 			if (!deferred && (manual || this.settle.settled())) await this.autoCreateDailyNotes();
 			await this.pullSwarmCheckins();
+			// Steps: fill in or correct the past week (today only at 11:59 pm).
+			if (!manual && this.settings.stepsEnabled && this.settings.healthRefreshToken) {
+				try {
+					await syncSteps(this);
+				} catch (e) {
+					this.recordProblem("Steps", e);
+				}
+			}
 			if (!manual) this.app.saveLocalStorage(LAST_RUN_KEY, Date.now());
 		} finally {
 			this.working = false;
