@@ -35,6 +35,9 @@ proto.toggle = function (this: HTMLElement, show: boolean) {
 proto.addClass = function (this: HTMLElement, c: string) {
 	this.classList.add(c);
 };
+proto.toggleClass = function (this: HTMLElement, c: string, on: boolean) {
+	this.classList.toggle(c, on);
+};
 proto.setAttr = function (this: HTMLElement, k: string, v: string) {
 	this.setAttribute(k, v);
 };
@@ -43,6 +46,7 @@ proto.isShown = function (this: HTMLElement) {
 };
 (globalThis as Record<string, unknown>).createEl = make;
 (globalThis as Record<string, unknown>).createDiv = (o?: Opts) => make("div", o);
+(globalThis as Record<string, unknown>).createSpan = (o?: Opts) => make("span", o);
 
 /** Visible text of an element (skips hidden ones). */
 export function visibleText(el: Element): string {

@@ -12,6 +12,13 @@ function tab(raw: Record<string, unknown>, background = false) {
 		metadataCache: { getFirstLinkpathDest: () => null },
 		internalPlugins: { getPluginById: () => null },
 		plugins: { getPlugin: () => null },
+		stored: {} as Record<string, unknown>,
+		loadLocalStorage(k: string) {
+			return this.stored[k] ?? null;
+		},
+		saveLocalStorage(k: string, v: unknown) {
+			this.stored[k] = v;
+		},
 	};
 	const plugin = {
 		app,
@@ -70,7 +77,8 @@ describe("settings screen", () => {
 		});
 		t.display();
 		const text = visibleText(t.containerEl);
-		expect(text).toContain("Café");
+		// The category list starts folded.
+		expect(t.containerEl.textContent).toContain("Café");
 		expect(text).toContain("Run background tasks on this device");
 		expect(t.fake.problems).toEqual([]);
 	});
@@ -88,6 +96,44 @@ describe("settings screen", () => {
 		expect(text).toContain("Run background tasks on this device");
 		expect(text).toContain("Check-ins");
 		expect(t.fake.problems).toEqual(["Settings, Calendars: boom"]);
+	});
+
+	it("headings fold their settings; the category list starts folded; folding is remembered on this device", () => {
+		const t = tab({ categoryTags: { a: { name: "Pizza place", tag: "food" } } });
+		t.display();
+		const heading = (name: string) =>
+			Array.from(t.containerEl.querySelectorAll<HTMLElement>(".bc-section-heading")).find(
+				(h) => h.querySelector(".setting-item-name")?.textContent === name
+			)!;
+		let text = visibleText(t.containerEl);
+		expect(text).toContain("Tag per category");
+		expect(text).not.toContain("Pizza place");
+		expect(text).toContain("Places folder");
+		expect(heading("Tag per category").getAttribute("aria-expanded")).toBe("false");
+
+		heading("Tag per category").click();
+		expect(visibleText(t.containerEl)).toContain("Pizza place");
+
+		// Folding Check-ins hides its subsections too; other sections stay.
+		heading("Check-ins").click();
+		text = visibleText(t.containerEl);
+		expect(text).toContain("Check-ins");
+		expect(text).not.toContain("Place notes");
+		expect(text).not.toContain("Pizza place");
+		expect(text).toContain("Steps");
+		expect(text).toContain("Import events automatically");
+
+		// Keyboard works too.
+		heading("Event notes").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+		expect(visibleText(t.containerEl)).not.toContain("Import events automatically");
+
+		// Redrawn (e.g. after a button): same folding.
+		t.display();
+		text = visibleText(t.containerEl);
+		expect(text).not.toContain("Place notes");
+		expect(text).not.toContain("Import events automatically");
+		heading("Check-ins").click();
+		expect(visibleText(t.containerEl)).toContain("Pizza place");
 	});
 
 	it("draws quickly with a big history", () => {

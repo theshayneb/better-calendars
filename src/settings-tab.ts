@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, Setting, moment } from "obsidian";
+import { App, Notice, PluginSettingTab, Setting, moment, setIcon } from "obsidian";
 import type BetterCalendarsPlugin from "./main";
 import { MAX_DAYS_AHEAD, WeekStart } from "./settings";
 import { AttendeeFilter, AttendeeFormat } from "./util/attendees";
@@ -16,6 +16,11 @@ import { connectHealth } from "./health/steps";
 
 /** Wait this long after the last change in the settings before saving. */
 const SAVE_DELAY_MS = 800;
+
+/** Which settings headings are folded, per device. */
+const FOLDED_KEY = "better-calendars-folded-sections";
+/** Folded until opened: long lists. */
+const DEFAULT_FOLDED = new Set(["Tag per category"]);
 
 export class BetterCalendarsSettingTab extends PluginSettingTab {
 	constructor(app: App, private readonly plugin: BetterCalendarsPlugin) {
@@ -534,6 +539,92 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 
 		section("Check-ins", () => this.renderCheckins(save));
 		section("Steps", () => this.renderSteps(save));
+		this.pwCollapsible();
+	}
+
+	/**
+	 * Make each heading fold the settings under it, up to the next heading of
+	 * the same or a higher level (subheadings fold inside their section).
+	 * What's folded is remembered per device (local storage), not synced.
+	 */
+	private pwCollapsible(): void {
+		const { containerEl } = this;
+		const folded = this.pwFolded();
+		const levelOf = (el: Element) =>
+			!el.classList.contains("setting-item-heading")
+				? 0
+				: el.classList.contains("bc-subheading-2")
+					? 3
+					: el.classList.contains("bc-subheading")
+						? 2
+						: 1;
+		const stack: { level: number; body: HTMLElement }[] = [];
+		for (const el of Array.from(containerEl.children)) {
+			const level = levelOf(el);
+			if (el.classList.contains("bc-section-error")) {
+				// A part that couldn't be drawn: always in sight, not folded away.
+				stack.length = 0;
+				containerEl.appendChild(el);
+				continue;
+			}
+			if (level === 0) {
+				stack[stack.length - 1]?.body.appendChild(el);
+				continue;
+			}
+			while ((stack[stack.length - 1]?.level ?? 0) >= level) stack.pop();
+			const parent = stack[stack.length - 1]?.body ?? containerEl;
+			const heading = el as HTMLElement;
+			parent.appendChild(heading);
+			const body = parent.createDiv({ cls: "bc-section-body" });
+			stack.push({ level, body });
+
+			const name = heading.querySelector(".setting-item-name")?.textContent ?? "";
+			const chevron = createSpan({ cls: "bc-section-chevron" });
+			setIcon(chevron, "chevron-down");
+			heading.querySelector(".setting-item-name")?.prepend(chevron);
+			heading.addClass("bc-section-heading");
+			heading.setAttribute("role", "button");
+			heading.setAttribute("tabindex", "0");
+			const show = (open: boolean) => {
+				body.toggle(open);
+				heading.toggleClass("is-collapsed", !open);
+				heading.setAttribute("aria-expanded", String(open));
+			};
+			show(!(folded[name] ?? DEFAULT_FOLDED.has(name)));
+			const flip = () => {
+				const open = body.style.display === "none";
+				show(open);
+				const now = this.pwFolded();
+				now[name] = !open;
+				this.pwSaveFolded(now);
+			};
+			heading.addEventListener("click", (e) => {
+				if ((e.target as HTMLElement | null)?.closest("button, input, select, textarea, a")) return;
+				flip();
+			});
+			heading.addEventListener("keydown", (e) => {
+				if (e.target !== heading || (e.key !== "Enter" && e.key !== " ")) return;
+				e.preventDefault();
+				flip();
+			});
+		}
+	}
+
+	private pwFolded(): Record<string, boolean> {
+		try {
+			const v: unknown = this.app.loadLocalStorage(FOLDED_KEY);
+			return v && typeof v === "object" ? { ...(v as Record<string, boolean>) } : {};
+		} catch {
+			return {};
+		}
+	}
+
+	private pwSaveFolded(v: Record<string, boolean>): void {
+		try {
+			this.app.saveLocalStorage(FOLDED_KEY, v);
+		} catch {
+			// Not remembered; the page still works.
+		}
 	}
 
 	private renderSteps(save: () => Promise<void>): void {
@@ -663,7 +754,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			draw();
 		} catch (e) {
 			this.plugin.recordProblem(`Settings, ${name}`, e);
-			new Setting(this.containerEl).setName(`${name}: couldn't be shown`).setDesc(
+			new Setting(this.containerEl).setName(`${name}: couldn't be shown`).setClass("bc-section-error").setDesc(
 				`${e instanceof Error ? e.message : String(e)}. Run "Better Calendars: Show diagnostics" from the command palette and send what it shows.`
 			);
 		}
@@ -684,7 +775,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			text: "Two different things from your Foursquare developer project: a Service API Key to find places, and the Client ID and Client Secret to connect Swarm.",
 		});
 
-		new Setting(containerEl).setName("Place search").setHeading();
+		new Setting(containerEl).setName("Place search").setHeading().setClass("bc-subheading");
 		const keyIsSecret = () =>
 			settings.fsqApiKey !== "" && settings.fsqApiKey === settings.swarmClientSecret;
 		const keySetting = new Setting(containerEl)
@@ -726,7 +817,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 		const showKeyWarning = () => keyWarning.toggle(keyIsSecret());
 		showKeyWarning();
 
-		new Setting(containerEl).setName("Swarm").setHeading();
+		new Setting(containerEl).setName("Swarm").setHeading().setClass("bc-subheading");
 		const connected = Boolean(settings.swarmToken);
 		const swarm = new Setting(containerEl)
 			.setName("Swarm account")
@@ -801,7 +892,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 				);
 		}
 
-		new Setting(containerEl).setName("Place notes").setHeading();
+		new Setting(containerEl).setName("Place notes").setHeading().setClass("bc-subheading");
 		new Setting(containerEl)
 			.setName("Places folder")
 			.setDesc("Where place notes live.")
@@ -909,6 +1000,8 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			.sort((a, b) => a[1].name.localeCompare(b[1].name));
 		new Setting(containerEl)
 			.setName("Tag per category")
+			.setHeading()
+			.setClass("bc-subheading-2")
 			.setDesc(
 				cats.length === 0
 					? "Filled in as you check in: the first time a category has no tag, you're asked."

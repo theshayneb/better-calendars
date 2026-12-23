@@ -744,3 +744,34 @@ textarea.bc-ci-input {
 .bc-link-people-to {
 	color: var(--text-accent);
 }
+
+/* Settings: headings fold the settings under them. */
+.bc-section-heading {
+	cursor: pointer;
+	user-select: none;
+}
+.bc-section-heading .setting-item-name {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+}
+.bc-section-chevron {
+	display: inline-flex;
+	color: var(--text-muted);
+	transition: transform 120ms ease;
+}
+.bc-section-chevron svg {
+	width: var(--icon-s);
+	height: var(--icon-s);
+}
+.bc-section-heading.is-collapsed .bc-section-chevron {
+	transform: rotate(-90deg);
+}
+.bc-section-heading:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+	border-radius: var(--radius-s);
+}
+.bc-section-body > .bc-section-heading.bc-subheading,
+.bc-section-body > .bc-section-heading.bc-subheading-2 {
+	padding-inline-start: var(--size-4-2);
+}

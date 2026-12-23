@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.6.1] - 2026-12-23
+
+### Changed
+- Settings: every section heading (Calendars, Event notes, Daily notes, Calendar view, Check-ins, Steps, and the Place search, Swarm, Place notes subsections) can be folded with a click or Enter. The "Tag per category" list is its own folded section and starts folded. What you fold is remembered on each device, not synced.
+
 ## [1.6.0] - 2026-12-15
 
 - Steps from Google Health: each day's step total from the Google Health API (Fitbit and Pixel Watch, plus phone steps counted by the Fitbit app) goes into the Steps property of that day's daily note.

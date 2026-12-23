@@ -149,6 +149,7 @@ export class Setting {
 		return this;
 	}
 	setHeading() {
+		this.settingEl.addClass("setting-item-heading");
 		return this;
 	}
 	setClass(c: string) {
