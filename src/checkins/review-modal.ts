@@ -141,65 +141,56 @@ export class ReviewModal extends Modal {
 		const { contentEl } = this;
 		contentEl.empty();
 
-		// Progress: "1,204 of 6,830"
+		// One line: where you are, and when this check-in was.
 		const position = this.pwTotal - this.pwPending.length + 1;
-		const bar = contentEl.createDiv({
-			cls: "bc-rv-bar",
-			attr: {
-				role: "progressbar",
-				"aria-label": "Review progress",
-				"aria-valuemin": "0",
-				"aria-valuemax": String(this.pwTotal),
-				"aria-valuenow": String(position - 1),
-			},
-		});
-		bar.createDiv({ cls: "bc-rv-bar-fill" }).style.setProperty(
-			"--bc-progress",
-			`${Math.min(100, ((position - 1) / Math.max(1, this.pwTotal)) * 100)}%`
-		);
-		contentEl.createEl("p", {
-			cls: "bc-ci-status",
-			text: `${position.toLocaleString()} of ${this.pwTotal.toLocaleString()}`,
-		});
-
 		const date = localDate(c);
 		const stamp = localStamp(c);
 		contentEl.createEl("p", {
-			cls: "bc-ci-visits",
-			text: `${moment(date, "YYYY-MM-DD").format("ddd")} ${date} · ${stamp.slice(11)}`,
+			cls: "bc-rv-sub",
+			text: `Swarm check-in ${position.toLocaleString()} of ${this.pwTotal.toLocaleString()} · ${moment(date, "YYYY-MM-DD").format("ddd D MMM YYYY")} · ${stamp.slice(11)}`,
 		});
 
 		const place = c.place;
 		if (!place) {
-			contentEl.createEl("h3", { text: "A place that's no longer on Foursquare" });
-			contentEl.createEl("p", { cls: "bc-ci-sub", text: "There's nothing to save for this check-in." });
-			if (c.shout) contentEl.createEl("blockquote", { cls: "bc-rv-shout", text: c.shout });
+			const card = contentEl.createDiv({ cls: "bc-rv-card" });
+			card.createEl("h3", { cls: "bc-rv-place", text: "A place that's no longer on Foursquare" });
+			card.createEl("p", { cls: "bc-ci-sub", text: "There's nothing to save for this check-in." });
+			if (c.shout) card.createEl("blockquote", { cls: "bc-rv-shout", text: c.shout });
 			this.pwButtons(null, async () => {
 				await this.pwMarkReviewed([c.id]);
 			});
 			return;
 		}
 
-		contentEl.createEl("h3", { cls: "bc-rv-place", text: place.name });
-		contentEl.createEl("p", {
+		// The place, and what's saved: its note, the daily note, and how.
+		const card = contentEl.createDiv({ cls: "bc-rv-card" });
+		card.createEl("h3", { cls: "bc-rv-place", text: place.name });
+		card.createEl("p", {
 			cls: "bc-ci-sub",
 			text: [place.categories[0]?.name, place.address].filter(Boolean).join(" · "),
 		});
+		if (c.shout) card.createEl("blockquote", { cls: "bc-rv-shout", text: c.shout });
 		const picked = this.pwPicked?.checkinId === c.id ? this.pwPicked.file : null;
 		const note = picked ? null : matchPlaceNote(place, this.pwNotes);
 		const noteFile = picked ?? (note ? this.app.vault.getFileByPath(note.path) : null);
-		const noteRow = contentEl.createDiv({ cls: "bc-rv-note-row" });
-		noteRow.createSpan({
-			cls: "bc-ci-sub",
-			text: picked
-				? `Linking to: ${picked.basename}`
-				: note
-					? `Note exists: ${note.basename} · ${note.visits} visit${note.visits === 1 ? "" : "s"} recorded`
-					: "No note yet",
-		});
-		const findBtn = noteRow.createEl("button", {
+
+		// Note: the one it has (Change…), the one picked (Undo), or a new one to create (Use an existing note…).
+		const linkRow = card.createDiv({ cls: "bc-rv-row" });
+		const linkBox = linkRow.createEl("input", { attr: { type: "checkbox", "aria-label": "Create or link place note" } });
+		linkBox.checked = true;
+		const linkText = linkRow.createDiv({ cls: "bc-rv-row-text" });
+		let noteName: (() => string) | null = null;
+		if (noteFile) {
+			linkText.createSpan({ text: picked ? `Linking to: ${picked.basename}` : `Note exists: ${note!.basename}` });
+			if (note) linkText.createDiv({ cls: "bc-ci-sub", text: `${note.visits} visit${note.visits === 1 ? "" : "s"} recorded` });
+		} else {
+			linkText.createSpan({ text: "Create note" });
+			noteName = noteNameField(linkText, suggestedNoteName(this.app, settings, place));
+		}
+		const findBtn = linkRow.createEl("button", {
 			cls: "bc-rv-find",
-			text: noteFile ? "Link to a different note…" : "Link to an existing note…",
+			text: noteFile ? "Change…" : "Use an existing note…",
+			attr: { "aria-label": "Link to a different note" },
 		});
 		findBtn.onclick = () => {
 			new NoteSearchModal(this.app, settings.placesFolder, (file) => {
@@ -208,43 +199,30 @@ export class ReviewModal extends Modal {
 			}).open();
 		};
 		if (picked) {
-			const undo = noteRow.createEl("button", { cls: "bc-rv-find", text: "Undo" });
+			const undo = linkRow.createEl("button", { cls: "bc-rv-find", text: "Undo" });
 			undo.onclick = () => {
 				this.pwPicked = null;
 				this.pwShow(c);
 			};
 		}
-		if (c.shout) contentEl.createEl("blockquote", { cls: "bc-rv-shout", text: c.shout });
-		const noteName = noteFile ? null : noteNameField(contentEl, suggestedNoteName(this.app, settings, place));
-
-		let saveBtn: HTMLButtonElement | null = null;
-		const picker = new TagPicker(this.app, settings, contentEl, place, noteFile, () => {
-			if (saveBtn) saveBtn.disabled = linkBox.checked && !picker.ready();
-		});
-		const rating = ratingField(contentEl, settings.ratingOptions, currentRating(this.app, noteFile));
-
-		// Checkboxes
-		const linkRow = contentEl.createEl("label", { cls: "bc-ci-check" });
-		const linkBox = linkRow.createEl("input", { attr: { type: "checkbox" } });
-		linkBox.checked = true;
-		linkRow.appendText(" Create or link place note");
-		linkBox.onchange = () => {
-			if (saveBtn) saveBtn.disabled = linkBox.checked && !picker.ready();
-		};
 
 		const config = dailyNoteConfig(this.app, settings);
 		let daily: TFile | null = getDailyNote(this.app, config, moment(date, "YYYY-MM-DD"));
-		const dailyRow = contentEl.createEl("label", { cls: "bc-ci-check" });
+		const dailyRow = card.createEl("label", { cls: "bc-rv-row" });
 		const dailyBox = dailyRow.createEl("input", { attr: { type: "checkbox" } });
-		const dailyText = dailyRow.createSpan();
-		const createDaily = contentEl.createEl("button", {
+		const dailyText = dailyRow.createSpan({ cls: "bc-rv-row-text" });
+		const createDaily = card.createEl("button", {
 			cls: "bc-rv-create-daily",
 			text: `Create ${date} from your template`,
 		});
-		const textRow = contentEl.createEl("label", { cls: "bc-ci-check bc-rv-sub-check" });
+		// Plain text: always in view (used often), usable while the daily note is ticked.
+		const textRow = card.createEl("label", { cls: "bc-rv-row bc-rv-sub-check" });
 		const textBox = textRow.createEl("input", { attr: { type: "checkbox" } });
-		textRow.appendText(" Add the name as plain text (not a link)");
-		const showTextOption = () => textRow.toggle(dailyBox.checked);
+		textRow.createSpan({ cls: "bc-rv-row-text", text: "As plain text, not a link" });
+		const showTextOption = () => {
+			textBox.disabled = !dailyBox.checked;
+			textRow.toggleClass("is-off", !dailyBox.checked);
+		};
 		dailyBox.addEventListener("change", showTextOption);
 		const here = visitsHere(this.pwPending, place.id);
 		let allBox: HTMLInputElement | null = null;
@@ -254,14 +232,14 @@ export class ReviewModal extends Modal {
 				const days = [...new Set(here.map(localDate))];
 				const missing = days.filter((d) => !dayExists(d)).length;
 				dailyText.setText(
-					` Add to the daily notes of all ${here.length} visits` +
+					`Add to the daily notes of all ${here.length} visits` +
 						(missing > 0
 							? ` (${missing} of ${days.length} day${days.length === 1 ? "" : "s"} ${missing === 1 ? "has" : "have"} no daily note; you'll be asked)`
 							: "")
 				);
 				createDaily.toggle(false);
 			} else {
-				dailyText.setText(daily ? ` Add to daily note ${date}` : ` Add to daily note ${date} (doesn't exist)`);
+				dailyText.setText(daily ? `Add to daily note ${date}` : `Add to daily note ${date} (doesn't exist)`);
 				createDaily.toggle(!daily);
 			}
 		};
@@ -271,7 +249,6 @@ export class ReviewModal extends Modal {
 			try {
 				daily = await createDailyNote(this.app, settings, moment(date, "YYYY-MM-DD"));
 				dailyBox.checked = true;
-				showTextOption();
 			} catch (e) {
 				new Notice(`Couldn't create the daily note. ${e instanceof Error ? e.message : String(e)}`);
 			}
@@ -282,13 +259,27 @@ export class ReviewModal extends Modal {
 		showDaily();
 		showTextOption();
 
+		// Tags and rating.
+		const choices = contentEl.createDiv({ cls: "bc-rv-card" });
+		let saveBtn: HTMLButtonElement | null = null;
+		const picker = new TagPicker(this.app, settings, choices, place, noteFile, () => {
+			if (saveBtn) saveBtn.disabled = linkBox.checked && !picker.ready();
+		});
+		const rating = ratingField(choices, settings.ratingOptions, currentRating(this.app, noteFile));
+		linkBox.onchange = () => {
+			if (saveBtn) saveBtn.disabled = linkBox.checked && !picker.ready();
+		};
+
+		// The rarer choice, folded: every visit to this place at once.
 		if (here.length > 1) {
-			const allRow = contentEl.createEl("label", { cls: "bc-ci-check" });
+			const more = contentEl.createEl("details", { cls: "bc-rv-more" });
+			more.createEl("summary", { text: `More options (all ${here.length} visits here)` });
+			const allRow = more.createEl("label", { cls: "bc-rv-row" });
 			const box = allRow.createEl("input", { attr: { type: "checkbox" } });
 			allBox = box;
-			allRow.appendText(` Apply to all ${here.length} visits here`);
+			allRow.createSpan({ cls: "bc-rv-row-text", text: `Apply to all ${here.length} visits here` });
 			// The visits it would save, with whether their day has a daily note.
-			const list = contentEl.createEl("ul", { cls: "bc-rv-visits" });
+			const list = more.createEl("ul", { cls: "bc-rv-visits" });
 			for (const v of here) {
 				const d = localDate(v);
 				const li = list.createEl("li");
@@ -308,7 +299,6 @@ export class ReviewModal extends Modal {
 				showTextOption();
 			};
 		}
-
 
 		saveBtn = this.pwButtons(picker, async () => {
 			const items = allBox?.checked ? here : [c];
@@ -334,9 +324,9 @@ export class ReviewModal extends Modal {
 		const row = this.contentEl.createDiv({ cls: "bc-rv-buttons" });
 		const later = row.createEl("button", { text: "Later" });
 		later.setAttr("aria-label", "Later: comes back next time");
-		const skip = row.createEl("button", { text: this.pwPending[0]?.place ? "Skip place" : "Skip" });
-		skip.setAttr("aria-label", "Skip this place: none of its visits are shown again");
-		const save = row.createEl("button", { cls: "mod-cta", text: picker ? "Save and next" : "Next" });
+		const skip = row.createEl("button", { text: "Skip" });
+		skip.setAttr("aria-label", this.pwPending[0]?.place ? "Skip this place: none of its visits are shown again" : "Skip this check-in");
+		const save = row.createEl("button", { cls: "mod-cta", text: picker ? "Save" : "Next" });
 		const current = this.pwPending[0];
 		later.onclick = () => {
 			if (this.pwBusy || !current) return;

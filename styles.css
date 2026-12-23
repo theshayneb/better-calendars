@@ -412,17 +412,59 @@ textarea.bc-ci-input {
 
 /* Swarm history review */
 
-.bc-rv-bar {
-	height: 6px;
-	border-radius: 3px;
-	background: var(--background-modifier-border);
-	overflow: hidden;
+.bc-rv-sub {
+	margin: 0 0 var(--size-4-2);
+	padding-bottom: var(--size-4-2);
+	border-bottom: 1px solid var(--background-modifier-border);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
 }
 
-.bc-rv-bar-fill {
-	height: 100%;
-	width: var(--bc-progress, 0%);
-	background: var(--interactive-accent);
+/* Cards, as in Media Manager's check-in pop-ups: the place, then tags and rating. */
+.bc-rv-card {
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: var(--size-4-2) var(--size-4-3);
+	margin: var(--size-4-2) 0;
+}
+
+.bc-rv-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	min-height: 44px;
+	padding: var(--size-4-1) 0;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.bc-rv-row-text {
+	flex: 1;
+	min-width: 0;
+}
+
+/* "Create note": the name box is enough, without its own heading. */
+.bc-rv-row-text .bc-ci-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+.bc-rv-row-text .bc-ci-section {
+	margin-top: var(--size-4-1);
+}
+
+.bc-rv-row.is-off {
+	opacity: 0.5;
+}
+
+.bc-rv-more summary {
+	cursor: pointer;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	min-height: 32px;
 }
 
 .bc-rv-place {
@@ -433,7 +475,7 @@ textarea.bc-ci-input {
 	margin: var(--size-4-2) 0;
 	padding: var(--size-4-2) var(--size-4-3);
 	border-radius: var(--radius-m);
-	background: var(--background-secondary);
+	background: var(--background-primary);
 	font-style: italic;
 }
 
@@ -443,17 +485,16 @@ textarea.bc-ci-input {
 
 .bc-rv-buttons {
 	display: flex;
-	gap: var(--size-4-3);
-	margin-top: var(--size-4-4);
+	justify-content: flex-end;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-3);
+	padding-top: var(--size-4-3);
+	border-top: 1px solid var(--background-modifier-border);
 }
 
 .bc-rv-buttons button {
-	flex: 1;
-	min-height: 48px;
-}
-
-.bc-rv-buttons button.mod-cta {
-	flex: 2;
+	min-height: 44px;
+	padding: 0 var(--size-4-4);
 }
 
 .bc-rv-visits {
@@ -474,7 +515,8 @@ textarea.bc-ci-input {
 }
 
 .bc-rv-sub-check {
-	margin-left: 28px;
+	padding-left: 28px;
+	border-top: 0;
 	min-height: 36px;
 	font-size: var(--font-ui-small);
 }

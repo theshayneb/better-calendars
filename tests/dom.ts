@@ -35,6 +35,9 @@ proto.toggle = function (this: HTMLElement, show: boolean) {
 proto.addClass = function (this: HTMLElement, c: string) {
 	this.classList.add(c);
 };
+proto.toggleClass = function (this: HTMLElement, c: string, on: boolean) {
+	this.classList.toggle(c, on);
+};
 proto.setAttr = function (this: HTMLElement, k: string, v: string) {
 	this.setAttribute(k, v);
 };
