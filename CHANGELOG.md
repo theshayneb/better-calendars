@@ -1,9 +1,12 @@
 # Changelog
 
+## [1.6.2] - 2026-12-23
+
+- Settings: every section heading (Calendars, Event notes, Daily notes, Calendar view, Check-ins, Steps, and the Place search, Swarm, Place notes subsections) can be folded with a click or Enter. The "Tag per category" list is its own folded section and starts folded. What you fold is remembered on each device, not synced.
+
 ## [1.6.1] - 2026-12-23
 
-### Changed
-- Settings: every section heading (Calendars, Event notes, Daily notes, Calendar view, Check-ins, Steps, and the Place search, Swarm, Place notes subsections) can be folded with a click or Enter. The "Tag per category" list is its own folded section and starts folded. What you fold is remembered on each device, not synced.
+- The Swarm history review is laid out like Media Manager's check-in pop-ups: one line saying which check-in it is and when, the place in a card with its note (Create note, or Change… for one it has), the daily note, and "As plain text, not a link" always in view, then tags and rating. Applying to every visit at a place is under "More options". The buttons are Later, Skip (skips the place) and Save.
 
 ## [1.6.0] - 2026-12-15
 

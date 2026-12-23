@@ -77,17 +77,23 @@ describe("the history review screen", () => {
 		expect(after).toContain("Add to the daily notes of all 2 visits");
 	});
 
-	it("shows the plain-text option only while the daily note box is ticked", () => {
+	it("always shows the plain-text option, usable while the daily note box is ticked", () => {
 		const el = screen([visit("a", "2018-02-11T23:05:00Z")]);
 		expect(visibleText(el)).not.toContain("Apply to all");
-		const dailyBox = Array.from(el.querySelectorAll("label")).find((l) =>
-			l.textContent?.includes("Add to daily note")
-		)!.querySelector("input")!;
+		const boxOf = (text: string) =>
+			Array.from(el.querySelectorAll("label")).find((l) => l.textContent?.includes(text))!.querySelector("input")!;
+		const dailyBox = boxOf("Add to daily note");
 		expect(dailyBox.checked).toBe(false); // that day has no daily note
-		expect(visibleText(el)).not.toContain("plain text");
+		expect(visibleText(el)).toContain("As plain text, not a link");
+		expect(boxOf("As plain text").disabled).toBe(true);
 		dailyBox.checked = true;
 		dailyBox.dispatchEvent(new Event("change"));
-		expect(visibleText(el)).toContain("Add the name as plain text (not a link)");
+		expect(boxOf("As plain text").disabled).toBe(false);
+	});
+
+	it("says in one line which check-in this is and when", () => {
+		const text = visibleText(screen([visit("a", "2018-02-11T23:05:00Z")]));
+		expect(text).toContain("Swarm check-in 1 of 1 · Sun 11 Feb 2018 · 19:05");
 	});
 
 	it("lets you edit the name of a new place note, showing how it will be saved", () => {
@@ -121,6 +127,8 @@ describe("the history review screen", () => {
 			["🩷", "false"],
 		]);
 		expect(visibleText(el)).toContain("Note exists: Prince Tea House");
+		expect(Array.from(el.querySelectorAll("button")).some((b) => b.textContent === "Change…")).toBe(true);
+		expect(visibleText(el)).not.toContain("Create note");
 	});
 
 	it("still shows a note's rating that isn't one of the choices", () => {
@@ -130,10 +138,10 @@ describe("the history review screen", () => {
 		expect(ratingChips(el).at(-1)).toEqual(["🩷🩷", "true"]);
 	});
 
-	it("Skip place skips every visit to that place", () => {
+	it("Skip skips every visit to that place", () => {
 		const other = { ...visit("c", "2016-01-01T12:00:00Z"), place: { ...place, id: "venue-2", name: "Riverside Park" } };
 		const el = screen([visit("a", "2018-02-11T23:05:00Z"), visit("b", "2017-06-03T18:22:00Z"), other]);
-		const skip = Array.from(el.querySelectorAll("button")).find((b) => b.textContent === "Skip place")!;
+		const skip = Array.from(el.querySelectorAll("button")).find((b) => b.textContent === "Skip")!;
 		skip.click();
 		return new Promise<void>((done) =>
 			setTimeout(() => {
@@ -151,10 +159,10 @@ describe("the history review screen", () => {
 			"Other/Prince Tea (Forest Hills).md": {},
 			"Travel/Something.md": {},
 		});
-		expect(visibleText(el)).toContain("No note yet");
+		expect(visibleText(el)).toContain("Create note");
 		expect(visibleText(el)).toContain("Note name");
 		const find = Array.from(el.querySelectorAll("button")).find((b) =>
-			b.textContent?.startsWith("Link to an existing note")
+			b.textContent?.startsWith("Use an existing note")
 		)!;
 		find.click();
 		const search = opened[opened.length - 1] as unknown as {
@@ -167,13 +175,14 @@ describe("the history review screen", () => {
 		const text = visibleText(el);
 		expect(text).toContain("Linking to: Prince Tea (Forest Hills)");
 		expect(text).not.toContain("Note name");
+		expect(text).not.toContain("Create note");
 		expect(text).toContain("Undo");
 	});
 
-	it("has Later, Skip and Save and next", () => {
+	it("has Later, Skip and Save", () => {
 		const text = visibleText(screen([visit("a", "2018-02-11T23:05:00Z")]));
 		expect(text).toContain("Later");
 		expect(text).toContain("Skip");
-		expect(text).toContain("Save and next");
+		expect(text).toContain("Save");
 	});
 });
