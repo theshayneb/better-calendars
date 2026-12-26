@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.6.3] - 2026-12-26
+
+- Bases Calendar view: taller day boxes (about half again as tall, on phones too), so the whole month is longer and each day shows up to 5 items before "+N more".
+
 ## [1.6.2] - 2026-12-23
 
 - Settings: every section heading (Calendars, Event notes, Daily notes, Calendar view, Check-ins, Steps, and the Place search, Swarm, Place notes subsections) can be folded with a click or Enter. The "Tag per category" list is its own folded section and starts folded. What you fold is remembered on each device, not synced.

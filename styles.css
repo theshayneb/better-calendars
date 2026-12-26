@@ -634,7 +634,7 @@ textarea.bc-ci-input {
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 .bc-bases-day {
-	min-height: 84px;
+	min-height: 130px;
 	padding: var(--size-2-1);
 	border-right: 1px solid var(--background-modifier-border);
 	border-bottom: 1px solid var(--background-modifier-border);
@@ -737,7 +737,7 @@ textarea.bc-ci-input {
 }
 @container (max-width: 520px) {
 	.bc-bases-day {
-		min-height: 48px;
+		min-height: 72px;
 		text-align: center;
 	}
 	.bc-bases-chips {

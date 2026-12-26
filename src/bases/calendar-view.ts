@@ -39,7 +39,7 @@ const LABELS: Record<CalendarKind, string> = {
 	other: "Other",
 };
 /** Chips drawn in a day cell before "+n more". */
-const MAX_CHIPS = 3;
+const MAX_CHIPS = 5;
 
 /** The view's options in the Bases toolbar (stored in the .base file). */
 export function calendarOptions(plugin: BetterCalendarsPlugin): BasesAllOptions[] {
