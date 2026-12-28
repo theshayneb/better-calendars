@@ -10,6 +10,7 @@ import {
 	prompts,
 	propertyFrom,
 	quickDue,
+	questionsForDay,
 	suggestMood,
 	union,
 	valuesByUse,
@@ -104,5 +105,28 @@ describe("quick mood check timing", () => {
 		// A new day starts the count again.
 		expect(quickDue(at("2026-12-29 09:00"), { day, count: 3, last }, 3, 3)).toBe(true);
 		expect(quickDue(at("2026-12-29 09:00"), { day, count: 0, last: 0 }, 0, 3)).toBe(false);
+	});
+
+	it("takes turns with the 1–5 questions: one a day, each once per round, never two days running", () => {
+		const qs = Array.from({ length: 10 }, (_, i) => `Q${i}`);
+		const days = Array.from({ length: 60 }, (_, i) => moment("2027-01-01").add(i, "days").format("YYYY-MM-DD"));
+		const picks = days.map((d) => questionsForDay(qs, d, 1));
+		expect(picks.every((p) => p.length === 1)).toBe(true);
+		for (let i = 1; i < picks.length; i++) expect(picks[i]![0]).not.toBe(picks[i - 1]![0]);
+		// The same day always gets the same question.
+		expect(questionsForDay(qs, days[5]!, 1)).toEqual(picks[5]);
+		// Over 60 days each comes up about as often (6 times, give or take a round's edge).
+		const counts = new Map<string, number>();
+		for (const [q] of picks) counts.set(q!, (counts.get(q!) ?? 0) + 1);
+		expect(Math.min(...counts.values())).toBeGreaterThanOrEqual(5);
+		expect(Math.max(...counts.values())).toBeLessThanOrEqual(7);
+	});
+
+	it("keeps an answered question, and 0 or enough asks them all", () => {
+		const qs = ["A", "B", "C", "D"];
+		expect(questionsForDay(qs, "2027-03-03", 1, (q) => q === "C")).toEqual(["C"]);
+		expect(questionsForDay(qs, "2027-03-03", 0)).toEqual(qs);
+		expect(questionsForDay(qs, "2027-03-03", 4)).toEqual(qs);
+		expect(questionsForDay(qs, "2027-03-03", 2)).toHaveLength(2);
 	});
 });

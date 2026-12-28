@@ -5,7 +5,7 @@ import { Modal, Notice, moment } from "obsidian";
 import type { Moment } from "moment";
 import type BetterCalendarsPlugin from "../main";
 import { DaySoFar, moodChoices, readDay, saveEvening } from "./journal";
-import { Prompt, prompts, suggestMood } from "./logic";
+import { Prompt, prompts, questionsForDay, suggestMood } from "./logic";
 
 const QUICK_ANSWERS = ["Great", "Fine", "Rough"];
 
@@ -20,7 +20,9 @@ export class JournalModal extends Modal {
 	private pwPrompt = 0;
 	private pwAnswer = "";
 	private pwGood = "";
-	private readonly pwAnswers: Record<string, number> = {};
+	/** The day's question (its text) and your 1–5 answer. */
+	private pwQuestion: string | null = null;
+	private pwRating: number | null = null;
 	private pwSaving = false;
 
 	constructor(
@@ -44,7 +46,10 @@ export class JournalModal extends Modal {
 		this.pwChoices = moodChoices(this.plugin);
 		this.pwMood = day.mood;
 		this.pwPrompts = prompts(day.context);
-		Object.assign(this.pwAnswers, day.answers);
+		if (day.question) {
+			this.pwQuestion = day.question.text;
+			this.pwRating = day.question.rating;
+		}
 		this.contentEl.addEventListener("keydown", (e) => {
 			if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
 			const t = e.target as HTMLElement | null;
@@ -227,24 +232,30 @@ export class JournalModal extends Modal {
 		if (s.goodThingTag.trim()) {
 			el.createDiv({ cls: "bc-jr-hint", text: `Adds #${s.goodThingTag.replace(/^#/, "")} to the daily note.` });
 		}
-		const questions = s.journalQuestions.filter((q) => q.text.trim() && q.property.trim());
-		if (questions.length === 0) return;
+		const all = s.journalQuestions.map((q) => q.text.trim()).filter(Boolean);
+		if (!this.pwQuestion) this.pwQuestion = questionsForDay(all, this.pwDate.format("YYYY-MM-DD"), 1)[0] ?? null;
+		const text = this.pwQuestion;
+		if (!text || !s.questionProperty.trim() || !s.ratingProperty.trim()) return;
 		const box = el.createDiv({ cls: "bc-jr-questions" });
-		for (const q of questions) {
-			const prop = q.property.trim();
-			const row = box.createDiv({ cls: "bc-jr-question" });
-			row.createDiv({ text: q.text });
-			const scale = row.createDiv({ cls: "bc-jr-scale" });
-			for (let n = 1; n <= 5; n++) {
-				const on = this.pwAnswers[prop] === n;
-				const b = this.pwChip(scale, String(n), on, () => {
-					if (this.pwAnswers[prop] === n) delete this.pwAnswers[prop];
-					else this.pwAnswers[prop] = n;
-					this.pwDraw();
-				});
-				b.addClass("bc-jr-square");
-				b.setAttribute("aria-label", `${q.text} ${n} of 5`);
-			}
+		const row = box.createDiv({ cls: "bc-jr-question" });
+		row.createDiv({ text });
+		const scale = row.createDiv({ cls: "bc-jr-scale" });
+		for (let n = 1; n <= 5; n++) {
+			const b = this.pwChip(scale, String(n), this.pwRating === n, () => {
+				this.pwRating = this.pwRating === n ? null : n;
+				this.pwDraw();
+			});
+			b.addClass("bc-jr-square");
+			b.setAttribute("aria-label", `${text} ${n} of 5`);
+		}
+		// Another of your questions, while this one isn't answered.
+		if (this.pwRating === null && all.some((q) => q !== text)) {
+			const other = box.createEl("button", { cls: "bc-jr-link", text: "Ask me a different one" });
+			other.addEventListener("click", () => {
+				const at = all.indexOf(text);
+				this.pwQuestion = all[(at + 1) % all.length] === text ? all[(at + 2) % all.length]! : all[(at + 1) % all.length]!;
+				this.pwDraw();
+			});
 		}
 	}
 
@@ -260,7 +271,7 @@ export class JournalModal extends Modal {
 				moodPicked: this.pwMoodPicked,
 				answer: this.pwAnswer.trim() ? { label: prompt?.label ?? "", text: this.pwAnswer } : null,
 				goodThing: this.pwGood,
-				answers: { ...this.pwAnswers },
+				question: this.pwQuestion && this.pwRating !== null ? { text: this.pwQuestion, rating: this.pwRating } : null,
 			});
 			new Notice(`Better Calendars: saved to ${this.pwIsToday ? "today's" : "yesterday's"} note.`);
 			this.close();

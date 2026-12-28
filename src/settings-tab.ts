@@ -734,7 +734,25 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("Questions")
-			.setDesc("Answered 1 to 5 at the end of the evening check-in. Each answer goes in its own property. Rewording a question keeps its property; a new question gets a new one, so past answers stay as they are.");
+			.setDesc("The evening check-in asks one of these each day, answered 1 to 5, picked at random. They take turns: each comes up once before any comes back, never two days running. Editing them never changes past notes.");
+		new Setting(containerEl)
+			.setName("Question property")
+			.setDesc("Holds the day's question, so you can tell answers to each one apart.")
+			.addText((t) =>
+				t.setPlaceholder("Daily_Question").setValue(s.questionProperty).onChange(async (v) => {
+					s.questionProperty = v.trim();
+					await save();
+				})
+			);
+		new Setting(containerEl)
+			.setName("Rating property")
+			.setDesc("Holds your 1 to 5 answer, as a number.")
+			.addText((t) =>
+				t.setPlaceholder("Rating").setValue(s.ratingProperty).onChange(async (v) => {
+					s.ratingProperty = v.trim();
+					await save();
+				})
+			);
 		s.journalQuestions.forEach((q, i) => {
 			const row = new Setting(containerEl).setClass("bc-question-row");
 			row.addText((t) => {
@@ -742,25 +760,10 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					.setValue(q.text)
 					.onChange(async (v) => {
 						q.text = v;
+						q.property = propertyFrom(v);
 						await save();
 					});
 				t.inputEl.addClass("bc-question-text");
-				t.inputEl.addEventListener("blur", () => {
-					if (q.property.trim() || !q.text.trim()) return;
-					q.property = propertyFrom(q.text);
-					propInput?.setValue(q.property);
-					void save();
-				});
-			});
-			let propInput: { setValue(v: string): unknown } | null = null;
-			row.addText((t) => {
-				propInput = t;
-				t.setPlaceholder("Property")
-					.setValue(q.property)
-					.onChange(async (v) => {
-						q.property = v.trim();
-						await save();
-					});
 			});
 			row.addExtraButton((b) =>
 				b

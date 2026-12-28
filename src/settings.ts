@@ -105,6 +105,9 @@ export interface BetterCalendarsSettings {
 	moodOptions: string[];
 	/** The 1–5 questions. */
 	journalQuestions: JournalQuestion[];
+	/** Where the day's question goes (its text) and its 1–5 answer: one question a day, taking turns. */
+	questionProperty: string;
+	ratingProperty: string;
 	/** Hours between quick mood checks (0 = off). */
 	quickEveryHours: number;
 	/** Most quick mood checks a day. */
@@ -223,6 +226,8 @@ export const DEFAULT_SETTINGS: BetterCalendarsSettings = {
 		{ text: "Did I do my best to be present?", property: "Present" },
 		{ text: "Did I take care of myself?", property: "Self_Care" },
 	],
+	questionProperty: "Daily_Question",
+	ratingProperty: "Rating",
 	quickEveryHours: 3,
 	quickMaxPerDay: 3,
 	journalDone: {},

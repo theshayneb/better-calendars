@@ -144,7 +144,8 @@ describe("settings screen", () => {
 		expect(text).toContain("Good feelings");
 		expect(text).toContain("Mood choices");
 		const inputs = Array.from(t.containerEl.querySelectorAll<HTMLInputElement>(".bc-question-row input"));
-		expect(inputs.map((i) => i.value)).toEqual(["Did I do my best to be present?", "Present", "Did I take care of myself?", "Self_Care"]);
+		expect(inputs.map((i) => i.value)).toEqual(["Did I do my best to be present?", "Did I take care of myself?"]);
+		expect(text).toContain("Question property");
 	});
 
 	it("draws quickly with a big history", () => {

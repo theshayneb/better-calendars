@@ -1020,7 +1020,7 @@ button.bc-jr-link {
 }
 
 .bc-question-row .bc-question-text {
-	width: 280px;
+	width: min(460px, 100%);
 }
 
 .bc-link-suggest-path {

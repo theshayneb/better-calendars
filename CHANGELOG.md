@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.7.2] - 2026-12-28
+
+- The evening check-in asks one of your 1–5 questions a day, picked at random. They take turns: each comes up once before any comes back, and never two days running. "Ask me a different one" swaps it until you've answered.
+- The question goes in **Daily_Question** and your 1–5 answer in **Rating**, so Insights Dashboard can show the ratings for each question: Track Rating, Compare with Daily_Question. Both property names are in the settings (Journal → Questions), where questions are now just their wording. Notes that already have Present or Self_Care keep them.
+
 ## [1.7.1] - 2026-12-28
 
 - Typing "[[" in the check-ins' text boxes lists your notes that match what you type, as in the editor; pick one to put the link in. Works in the evening check-in's answer and One good thing, the quick mood check's line, and the check-in note (Swarm gets the words without the brackets).

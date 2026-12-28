@@ -95,8 +95,10 @@ describe("the evening check-in", () => {
 
 		// 3: one good thing and the 1–5 questions.
 		expect(visibleText(el)).toContain("One good thing");
-		expect(visibleText(el)).toContain("Did I do my best to be present?");
+		expect(el.querySelectorAll(".bc-jr-scale")).toHaveLength(1);
 		expect(el.querySelectorAll(".bc-jr-scale")[0]!.querySelectorAll("button")).toHaveLength(5);
+		const asked = el.querySelector(".bc-jr-question > div")!.textContent;
+		expect(["Did I do my best to be present?", "Did I take care of myself?"]).toContain(asked);
 		const good = el.querySelector("textarea")!;
 		good.value = "Booked the car inspection";
 		good.dispatchEvent(new Event("input"));
@@ -107,8 +109,9 @@ describe("the evening check-in", () => {
 
 		expect(note.Feelings).toEqual(["scattered", "tired", "happy"]);
 		expect(note.Mood).toBe("good");
-		expect(note.Present).toBe(4);
-		expect(note.Self_Care).toBeUndefined();
+		expect(note.Daily_Question).toBe(asked);
+		expect(note.Rating).toBe(4);
+		expect(note.Present).toBeUndefined();
 		expect(note.tags).toEqual(["daily", "good_thing"]);
 		const entries = note.Notes as string[];
 		expect(entries[0]).toBe("11:02am: something I wrote");
@@ -142,6 +145,34 @@ describe("the evening check-in", () => {
 		// Nothing typed: no entries added, the old one kept as it was.
 		expect(note.Notes).toBe("one entry");
 		expect(note.tags).toBeUndefined();
+	});
+
+	it("asks one of your 1–5 questions a day, and can swap it for another", () => {
+		const questions = Array.from({ length: 10 }, (_, i) => ({ text: `Question ${i + 1}?`, property: `Q${i + 1}` }));
+		const { plugin } = setup({}, { journalQuestions: questions });
+		const modal = new JournalModal(plugin as never);
+		// (one of ten, by the day)
+		modal.open();
+		const el = (modal as unknown as { contentEl: HTMLElement }).contentEl;
+		button(el, "Skip").click();
+		button(el, "Skip").click();
+		expect(el.querySelectorAll(".bc-jr-scale")).toHaveLength(1);
+		const first = el.querySelector(".bc-jr-question")!.textContent;
+		button(el, "Ask me a different one").click();
+		expect(el.querySelectorAll(".bc-jr-scale")).toHaveLength(1);
+		expect(el.querySelector(".bc-jr-question")!.textContent).not.toBe(first);
+	});
+
+	it("shows the question the note already answered, with its rating", () => {
+		const { plugin } = setup({ Daily_Question: "Did I rest?", Rating: 3 });
+		const modal = new JournalModal(plugin as never);
+		modal.open();
+		const el = (modal as unknown as { contentEl: HTMLElement }).contentEl;
+		button(el, "Skip").click();
+		button(el, "Skip").click();
+		expect(el.querySelector(".bc-jr-question > div")!.textContent).toBe("Did I rest?");
+		expect(pressed(el.querySelector(".bc-jr-scale") as HTMLElement, "3")).toBe(true);
+		expect(visibleText(el)).not.toContain("Ask me a different one");
 	});
 
 	it("keeps words in the note that aren't in the lists any more", () => {

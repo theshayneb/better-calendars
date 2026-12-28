@@ -22,8 +22,8 @@ import {
 export interface DaySoFar {
 	feelings: string[];
 	mood: string;
-	/** Question property → its number. */
-	answers: Record<string, number>;
+	/** The day's question as the note has it (text, and its 1–5 answer if any). */
+	question: { text: string; rating: number | null } | null;
 	context: DayContext;
 	steps: number | null;
 }
@@ -38,8 +38,8 @@ export interface EveningAnswers {
 	/** The answer about the day, and what it was about ("" for a general question). */
 	answer: { label: string; text: string } | null;
 	goodThing: string;
-	/** Question property → 1–5. */
-	answers: Record<string, number>;
+	/** The day's question and its 1–5 answer; null when it wasn't answered. */
+	question: { text: string; rating: number } | null;
 }
 
 function fmOf(plugin: BetterCalendarsPlugin, file: TFile | null): Record<string, unknown> {
@@ -55,12 +55,12 @@ export function dayNote(plugin: BetterCalendarsPlugin, date: Moment): TFile | nu
 export function readDay(plugin: BetterCalendarsPlugin, date: Moment): DaySoFar {
 	const s = plugin.settings;
 	const fm = fmOf(plugin, dayNote(plugin, date));
-	const answers: Record<string, number> = {};
-	for (const q of s.journalQuestions) {
-		if (!q.property.trim()) continue;
-		const v = fm[keyFor(fm, q.property.trim())];
+	let question: DaySoFar["question"] = null;
+	const text = s.questionProperty.trim() ? asList(fm[keyFor(fm, s.questionProperty.trim())])[0] ?? "" : "";
+	if (text.trim()) {
+		const v = s.ratingProperty.trim() ? fm[keyFor(fm, s.ratingProperty.trim())] : undefined;
 		const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
-		if (Number.isFinite(n) && n >= 1 && n <= 5) answers[q.property.trim()] = n;
+		question = { text: text.trim(), rating: Number.isFinite(n) && n >= 1 && n <= 5 ? n : null };
 	}
 	const steps = fm[keyFor(fm, s.stepsProperty)];
 	const events = (plugin.manager?.eventsOn(date.toDate()) ?? [])
@@ -69,7 +69,7 @@ export function readDay(plugin: BetterCalendarsPlugin, date: Moment): DaySoFar {
 	return {
 		feelings: asList(fm[keyFor(fm, s.feelingsProperty)]),
 		mood: asList(fm[keyFor(fm, s.moodProperty)])[0] ?? "",
-		answers,
+		question,
 		context: { events, places: asList(fm[keyFor(fm, s.dailyPlacesProperty)]).map(linkText) },
 		steps: typeof steps === "number" ? steps : null,
 	};
@@ -148,7 +148,10 @@ export async function saveEvening(plugin: BetterCalendarsPlugin, date: Moment, a
 			const key = keyFor(fm, s.moodProperty.trim());
 			if (a.moodPicked || isEmpty(fm[key])) fm[key] = a.mood;
 		}
-		for (const [prop, n] of Object.entries(a.answers)) fm[keyFor(fm, prop)] = n;
+		if (a.question && s.questionProperty.trim() && s.ratingProperty.trim()) {
+			fm[keyFor(fm, s.questionProperty.trim())] = a.question.text;
+			fm[keyFor(fm, s.ratingProperty.trim())] = a.question.rating;
+		}
 		addEntries(fm, s.journalProperty.trim() || "Notes", entries);
 		if (a.goodThing.trim() && s.goodThingTag.trim()) {
 			const key = keyFor(fm, "tags");

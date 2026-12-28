@@ -199,3 +199,59 @@ export function quickDue(
 	if (count >= max) return false;
 	return now.valueOf() - state.last >= everyHours * 60 * 60 * 1000;
 }
+
+// ----- One (or a few) of the 1–5 questions a day -----
+
+/** A small seeded random number generator (mulberry32), so a day always gets the same pick. */
+function seeded(seed: number): () => number {
+	let a = seed >>> 0;
+	return () => {
+		a = (a + 0x6d2b79f5) >>> 0;
+		let t = a;
+		t = Math.imul(t ^ (t >>> 15), t | 1);
+		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+/** The questions' order in round `round`: shuffled, never starting with the one the last round ended on. */
+function rounds(n: number, upTo: number): number[][] {
+	const out: number[][] = [];
+	for (let r = 0; r <= upTo; r++) {
+		const order = Array.from({ length: n }, (_, i) => i);
+		const rnd = seeded(r * 7919 + n);
+		for (let i = n - 1; i > 0; i--) {
+			const j = Math.floor(rnd() * (i + 1));
+			[order[i], order[j]] = [order[j]!, order[i]!];
+		}
+		const last = out[r - 1]?.[n - 1];
+		if (n > 1 && order[0] === last) [order[0], order[1]] = [order[1]!, order[0]!];
+		out.push(order);
+	}
+	return out;
+}
+
+const FIRST_DAY = Date.UTC(2020, 0, 1);
+
+/**
+ * Which of the questions to ask on `day` (YYYY-MM-DD): `perDay` of them (0, or as many as there are,
+ * asks them all). They take turns: every question once in shuffled rounds, so none comes back before
+ * the others have had their day, and never twice in a row. Questions already answered that day are
+ * kept (they count toward `perDay`), so opening the check-in again shows what you answered.
+ */
+export function questionsForDay<T>(questions: T[], day: string, perDay: number, answered: (q: T) => boolean = () => false): T[] {
+	const n = questions.length;
+	if (perDay <= 0 || perDay >= n) return questions.slice();
+	const picked = new Set<number>();
+	questions.forEach((q, i) => {
+		if (answered(q)) picked.add(i);
+	});
+	const index = Math.max(0, Math.round((Date.parse(`${day}T00:00:00Z`) - FIRST_DAY) / 86_400_000));
+	const from = index * perDay;
+	const order = rounds(n, Math.floor((from + 2 * n) / n));
+	for (let pos = from; picked.size < perDay && pos < from + 2 * n; pos++) {
+		const i = order[Math.floor(pos / n)]![pos % n]!;
+		picked.add(i);
+	}
+	return questions.filter((_, i) => picked.has(i));
+}
