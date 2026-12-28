@@ -185,4 +185,28 @@ describe("the history review screen", () => {
 		expect(text).toContain("Skip");
 		expect(text).toContain("Save");
 	});
+
+	it("ends with a button that reads Next inside Media Manager's daily check-in, Done on its own", async () => {
+		const plugin = {
+			app: { vault: { getMarkdownFiles: () => [], getFileByPath: () => null, getAbstractFileByPath: () => null }, metadataCache: { getFileCache: () => null } },
+			settings: { ...structuredClone(DEFAULT_SETTINGS), swarmToken: "token" },
+			saveSettings: async () => {},
+		};
+		const modal = new ReviewModal(plugin as never);
+		const m = modal as unknown as { pwHistory: SwarmCheckin[]; pwFooter(): void; pwNext(): void; modalEl: HTMLElement };
+		m.pwHistory = [visit("a", "2018-02-11T23:05:00Z"), visit("b", "2017-06-03T18:22:00Z")];
+		m.pwFooter();
+		m.pwNext();
+		const foot = m.modalEl.querySelector(".bc-rv-finish") as HTMLElement;
+		expect(visibleText(foot)).toContain("2 to go");
+		const btn = foot.querySelector("button") as HTMLButtonElement;
+		expect(btn.textContent).toBe("Done");
+		m.modalEl.prepend(Object.assign(document.createElement("div"), { className: "pmn-steps" }));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(btn.textContent).toBe("Next");
+		let closed = false;
+		(modal as unknown as { close(): void }).close = () => (closed = true);
+		btn.click();
+		expect(closed).toBe(true);
+	});
 });

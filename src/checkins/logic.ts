@@ -1,3 +1,4 @@
+import { withoutLinks } from "../util/link-text";
 /** Pure helpers for check-ins: no Obsidian APIs, so they can be unit-tested. */
 
 export interface LatLng {
@@ -245,7 +246,8 @@ export function googleMapsUrl(place: FsqPlace): string {
 
 /** Swarm shouts are at most 140 characters. */
 export function swarmShout(note: string): string {
-	const text = note.replace(/\s+/g, " ").trim();
+	// Links are for the note; Swarm gets their words.
+	const text = withoutLinks(note).replace(/\s+/g, " ").trim();
 	return text.length <= 140 ? text : `${text.slice(0, 139)}…`;
 }
 

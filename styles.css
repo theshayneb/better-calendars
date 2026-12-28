@@ -968,7 +968,8 @@ button.bc-jr-link {
 	width: 420px;
 	max-width: calc(100vw - 32px);
 	box-sizing: border-box;
-	z-index: var(--layer-notice);
+	/* Under pop-ups and their note suggestions, above the workspace. */
+	z-index: calc(var(--layer-modal) - 1);
 	background: var(--background-primary);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-l);
@@ -1020,4 +1021,28 @@ button.bc-jr-link {
 
 .bc-question-row .bc-question-text {
 	width: 280px;
+}
+
+.bc-link-suggest-path {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.bc-rv-finish {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-2);
+}
+
+.bc-rv-finish-left {
+	margin-right: auto;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.bc-rv-finish button {
+	min-height: 44px;
+	padding: 0 var(--size-4-4);
 }

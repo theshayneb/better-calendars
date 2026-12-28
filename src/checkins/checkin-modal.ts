@@ -1,3 +1,4 @@
+import { suggestLinks } from "../ui/link-suggest";
 import { App, Modal, Notice, Platform, moment } from "obsidian";
 import { TagPicker, currentRating, noteNameField, ratingField } from "./tag-picker";
 import type BetterCalendarsPlugin from "../main";
@@ -264,6 +265,7 @@ export class CheckinModal extends Modal {
 			attr: { for: "bc-ci-note" },
 		});
 		const noteInput = noteBox.createEl("textarea", { cls: "bc-ci-input", attr: { id: "bc-ci-note", rows: "2" } });
+		suggestLinks(this.app, noteInput);
 
 		const swarmRow = contentEl.createEl("label", { cls: "bc-ci-check" });
 		const swarmBox = swarmRow.createEl("input", { attr: { type: "checkbox" } });

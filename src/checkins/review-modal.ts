@@ -32,6 +32,10 @@ export class ReviewModal extends Modal {
 	private readonly pwLater: string[] = [];
 	/** Set when the review is closed, so a running save stops. */
 	private pwClosed = false;
+	/** The footer's button that ends the review: "Next" inside Media Manager's daily check-in, else "Done". */
+	private pwFinishBtn: HTMLButtonElement | null = null;
+	private pwFinishText: HTMLElement | null = null;
+	private pwWatch: MutationObserver | null = null;
 
 	constructor(private readonly plugin: BetterCalendarsPlugin) {
 		super(plugin.app);
@@ -40,10 +44,12 @@ export class ReviewModal extends Modal {
 	onOpen(): void {
 		this.modalEl.addClass("bc-ci-modal");
 		this.setTitle("Swarm history");
+		this.pwFooter();
 		if (!this.plugin.settings.swarmToken) {
 			this.contentEl.createEl("p", {
 				text: "Connect Swarm first: Settings → Better Calendars → Check-ins → Swarm.",
 			});
+			this.pwFooterFor(0);
 			return;
 		}
 		const status = this.contentEl.createEl("p", { cls: "bc-ci-status", text: "Loading your Swarm history…" });
@@ -56,13 +62,44 @@ export class ReviewModal extends Modal {
 				this.pwNext();
 			})
 			.catch((e: unknown) => {
+				this.pwFooterFor(0);
 				status.setText(
 					`Couldn't load your Swarm history. ${e instanceof Error ? e.message : String(e)}`
 				);
 			});
 	}
 
+	/**
+	 * Below the content, always there: what's left and a button that ends the review. Inside Media
+	 * Manager's daily check-in (its step bar, `.pmn-steps`, is put above the content after opening)
+	 * it reads "Next", so closing doesn't feel like quitting the check-in.
+	 */
+	private pwFooter(): void {
+		const foot = this.modalEl.createDiv({ cls: "bc-rv-finish" });
+		this.pwFinishText = foot.createSpan({ cls: "bc-rv-finish-left" });
+		const btn = foot.createEl("button", { text: "Done" });
+		btn.onclick = () => this.close();
+		this.pwFinishBtn = btn;
+		const label = () => {
+			const inCheckIn = Boolean(this.modalEl.querySelector(".pmn-steps"));
+			btn.setText(inCheckIn ? "Next" : "Done");
+			btn.setAttr("aria-label", inCheckIn ? "Next: on with the daily check-in" : "Done: close the Swarm review");
+		};
+		label();
+		if (typeof MutationObserver !== "undefined") {
+			this.pwWatch = new MutationObserver(label);
+			this.pwWatch.observe(this.modalEl, { childList: true });
+		}
+	}
+
+	/** The footer for the check-in now showing, or none (caught up): the button is the main one then. */
+	private pwFooterFor(left: number): void {
+		this.pwFinishText?.setText(left > 0 ? `${left.toLocaleString()} to go` : "");
+		this.pwFinishBtn?.toggleClass("mod-cta", left === 0);
+	}
+
 	onClose(): void {
+		this.pwWatch?.disconnect();
 		this.pwClosed = true;
 		this.contentEl.empty();
 		if (this.pwUnsaved > 0) void this.plugin.saveSettings();
@@ -123,6 +160,7 @@ export class ReviewModal extends Modal {
 		const next = this.pwPending[0];
 		const { contentEl } = this;
 		contentEl.empty();
+		this.pwFooterFor(this.pwPending.length);
 		if (!next) {
 			contentEl.createEl("p", {
 				text:

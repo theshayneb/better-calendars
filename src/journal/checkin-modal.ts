@@ -1,5 +1,6 @@
 // The evening check-in: how the day felt (feelings and Mood), one thing about the day, and one
 // good thing with the 1–5 questions. Saved all at once at the end; Later (or Escape) saves nothing.
+import { suggestLinks } from "../ui/link-suggest";
 import { Modal, Notice, moment } from "obsidian";
 import type { Moment } from "moment";
 import type BetterCalendarsPlugin from "../main";
@@ -197,6 +198,7 @@ export class JournalModal extends Modal {
 		const area = el.createEl("textarea", { cls: "bc-jr-text", attr: { rows: "4", "aria-label": "Your answer" } });
 		area.value = this.pwAnswer;
 		area.addEventListener("input", () => (this.pwAnswer = area.value));
+		suggestLinks(this.app, area);
 		el.createDiv({ cls: "bc-jr-hint", text: "Or just tap one:" });
 		const chips = el.createDiv({ cls: "bc-jr-chips" });
 		for (const q of QUICK_ANSWERS) {
@@ -221,6 +223,7 @@ export class JournalModal extends Modal {
 		});
 		area.value = this.pwGood;
 		area.addEventListener("input", () => (this.pwGood = area.value));
+		suggestLinks(this.app, area);
 		if (s.goodThingTag.trim()) {
 			el.createDiv({ cls: "bc-jr-hint", text: `Adds #${s.goodThingTag.replace(/^#/, "")} to the daily note.` });
 		}

@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.7.1] - 2026-12-28
+
+- Typing "[[" in the check-ins' text boxes lists your notes that match what you type, as in the editor; pick one to put the link in. Works in the evening check-in's answer and One good thing, the quick mood check's line, and the check-in note (Swarm gets the words without the brackets).
+- The Swarm review has a button at the bottom right that ends it: "Next" when it's part of Media Manager's daily check-in, so you move on rather than closing the box with ×; "Done" on its own. Beside it, how many check-ins are left.
+
 ## [1.7.0] - 2026-12-28
 
 - Journal check-ins, so your daily notes get your thoughts without you having to remember to write them:

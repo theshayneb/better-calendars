@@ -3,6 +3,7 @@
 import { Notice, Platform, moment } from "obsidian";
 import type BetterCalendarsPlugin from "../main";
 import { saveQuick } from "./journal";
+import { suggestLinks, typingLink } from "../ui/link-suggest";
 import { entryTime } from "./logic";
 
 /** Untouched this long, it goes away (and counts as asked). */
@@ -63,8 +64,9 @@ export class QuickCheck {
 			line = input.value;
 			save.disabled = picked.size === 0 && !line.trim();
 		});
+		suggestLinks(this.plugin.app, input);
 		input.addEventListener("keydown", (e) => {
-			if (e.key === "Enter" && !e.isComposing) {
+			if (e.key === "Enter" && !e.isComposing && !typingLink(input)) {
 				e.preventDefault();
 				void doSave();
 			}
