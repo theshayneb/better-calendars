@@ -13,6 +13,9 @@ import { normalizeTag } from "./checkins/logic";
 import { openReview } from "./checkins/review-modal";
 import { authUrl, codeFrom } from "./health/logic";
 import { connectHealth } from "./health/steps";
+import { JournalModal } from "./journal/checkin-modal";
+import { moodsInNotes } from "./journal/journal";
+import { propertyFrom } from "./journal/logic";
 
 /** Wait this long after the last change in the settings before saving. */
 const SAVE_DELAY_MS = 800;
@@ -539,6 +542,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 
 		section("Check-ins", () => this.renderCheckins(save));
 		section("Steps", () => this.renderSteps(save));
+		section("Journal", () => this.renderJournal(save));
 		this.pwCollapsible();
 	}
 
@@ -625,6 +629,157 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 		} catch {
 			// Not remembered; the page still works.
 		}
+	}
+
+	private renderJournal(save: () => Promise<void>): void {
+		const { containerEl } = this;
+		const s = this.plugin.settings;
+		const words = (text: string) =>
+			text
+				.split(/[,\n]/)
+				.map((w) => w.trim())
+				.filter(Boolean);
+		new Setting(containerEl).setName("Journal").setHeading();
+		containerEl.createEl("p", {
+			cls: "setting-item-description",
+			text: "An evening check-in (how the day felt, one thing about it, one good thing and your questions) and a quick mood check during the day. Media Manager's daily check-in can end with the evening check-in. Entries go in the daily note's journal property, like \"04:42pm: …\". Changing these settings never changes notes you already have.",
+		});
+		new Setting(containerEl)
+			.setName("Journal check-ins")
+			.setDesc("Offer the quick mood check during the day, and yesterday's check-in the next morning if you missed it. The commands work either way.")
+			.addToggle((t) =>
+				t.setValue(s.journalEnabled).onChange(async (v) => {
+					s.journalEnabled = v;
+					await save();
+				})
+			)
+			.addButton((b) => b.setButtonText("Open the evening check-in").onClick(() => new JournalModal(this.plugin).open()));
+
+		const prop = (name: string, desc: string, get: () => string, set: (v: string) => void, placeholder: string) =>
+			new Setting(containerEl).setName(name).setDesc(desc).addText((t) =>
+				t
+					.setPlaceholder(placeholder)
+					.setValue(get())
+					.onChange(async (v) => {
+						set(v.trim());
+						await save();
+					})
+			);
+		prop("Journal property", "Daily note list property the entries go in (your Journaling callout shows it).", () => s.journalProperty, (v) => (s.journalProperty = v || "Notes"), "Notes");
+		prop("Feelings property", "Daily note list property for the words you tap.", () => s.feelingsProperty, (v) => (s.feelingsProperty = v || "Feelings"), "Feelings");
+		prop("Mood property", "Your one word for the day. Filled only when it's empty, or when you pick one in the check-in.", () => s.moodProperty, (v) => (s.moodProperty = v), "Mood");
+		prop("Good thing tag", "Added to the daily note when you write one good thing.", () => s.goodThingTag, (v) => (s.goodThingTag = v.replace(/^#/, "")), "good_thing");
+
+		const area = (name: string, desc: string, get: () => string[], set: (v: string[]) => void) =>
+			new Setting(containerEl)
+				.setName(name)
+				.setDesc(desc)
+				.addTextArea((t) => {
+					t.inputEl.rows = 2;
+					t.setValue(get().join(", ")).onChange(async (v) => {
+						set(words(v));
+						await save();
+					});
+				});
+		area("Good feelings", "Separate with commas.", () => s.feelingWords.good, (v) => (s.feelingWords.good = v));
+		area("In-between feelings", "Separate with commas.", () => s.feelingWords.between, (v) => (s.feelingWords.between = v));
+		area("Hard feelings", "Separate with commas.", () => s.feelingWords.hard, (v) => (s.feelingWords.hard = v));
+		area("Quick check words", "The words on the quick mood check. Separate with commas.", () => s.quickWords, (v) => (s.quickWords = v));
+
+		const moodSetting = area(
+			"Mood choices",
+			"Best first, separated by commas: the check-in suggests one from the day's feelings. Empty: your notes' Mood values are offered, most used first, without a suggestion.",
+			() => s.moodOptions,
+			(v) => (s.moodOptions = v)
+		);
+		moodSetting.addButton((b) =>
+			b.setButtonText("Fill in from my notes").onClick(async () => {
+				const found = moodsInNotes(this.plugin);
+				if (found.length === 0) {
+					new Notice("Better Calendars: no notes have a Mood yet.");
+					return;
+				}
+				s.moodOptions = found;
+				await save();
+				this.display();
+				new Notice("Better Calendars: filled in, most used first. Put them in order, best first.");
+			})
+		);
+
+		new Setting(containerEl)
+			.setName("Quick mood check")
+			.setDesc("Hours between quick checks (0 for none) and most per day. Between 9 am and 9 pm, only while you're using that device, never over a pop-up, and not after the day's evening check-in.")
+			.addText((t) => {
+				t.inputEl.type = "number";
+				t.inputEl.min = "0";
+				t.inputEl.max = "12";
+				t.setValue(String(s.quickEveryHours)).onChange(async (v) => {
+					const n = Number(v);
+					if (!Number.isFinite(n) || n < 0 || n > 12) return;
+					s.quickEveryHours = n;
+					await save();
+				});
+			})
+			.addText((t) => {
+				t.inputEl.type = "number";
+				t.inputEl.min = "0";
+				t.inputEl.max = "10";
+				t.setValue(String(s.quickMaxPerDay)).onChange(async (v) => {
+					const n = parseInt(v, 10);
+					if (!Number.isFinite(n) || n < 0 || n > 10) return;
+					s.quickMaxPerDay = n;
+					await save();
+				});
+			});
+
+		new Setting(containerEl)
+			.setName("Questions")
+			.setDesc("Answered 1 to 5 at the end of the evening check-in. Each answer goes in its own property. Rewording a question keeps its property; a new question gets a new one, so past answers stay as they are.");
+		s.journalQuestions.forEach((q, i) => {
+			const row = new Setting(containerEl).setClass("bc-question-row");
+			row.addText((t) => {
+				t.setPlaceholder("Did I do my best to…?")
+					.setValue(q.text)
+					.onChange(async (v) => {
+						q.text = v;
+						await save();
+					});
+				t.inputEl.addClass("bc-question-text");
+				t.inputEl.addEventListener("blur", () => {
+					if (q.property.trim() || !q.text.trim()) return;
+					q.property = propertyFrom(q.text);
+					propInput?.setValue(q.property);
+					void save();
+				});
+			});
+			let propInput: { setValue(v: string): unknown } | null = null;
+			row.addText((t) => {
+				propInput = t;
+				t.setPlaceholder("Property")
+					.setValue(q.property)
+					.onChange(async (v) => {
+						q.property = v.trim();
+						await save();
+					});
+			});
+			row.addExtraButton((b) =>
+				b
+					.setIcon("trash")
+					.setTooltip("Remove (answers already in notes stay)")
+					.onClick(async () => {
+						s.journalQuestions.splice(i, 1);
+						await save();
+						this.display();
+					})
+			);
+		});
+		new Setting(containerEl).addButton((b) =>
+			b.setButtonText("Add question").onClick(async () => {
+				s.journalQuestions.push({ text: "", property: "" });
+				await save();
+				this.display();
+			})
+		);
 	}
 
 	private renderSteps(save: () => Promise<void>): void {

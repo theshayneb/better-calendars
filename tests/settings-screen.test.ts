@@ -136,6 +136,17 @@ describe("settings screen", () => {
 		expect(visibleText(t.containerEl)).toContain("Pizza place");
 	});
 
+	it("draws the Journal section: properties, feeling words and the 1–5 questions", () => {
+		const t = tab({});
+		t.display();
+		const text = visibleText(t.containerEl);
+		expect(text).toContain("Journal check-ins");
+		expect(text).toContain("Good feelings");
+		expect(text).toContain("Mood choices");
+		const inputs = Array.from(t.containerEl.querySelectorAll<HTMLInputElement>(".bc-question-row input"));
+		expect(inputs.map((i) => i.value)).toEqual(["Did I do my best to be present?", "Present", "Did I take care of myself?", "Self_Care"]);
+	});
+
 	it("draws quickly with a big history", () => {
 		const t = tab({
 			calendars: [{ id: "1", name: "Work", url: "x" }],

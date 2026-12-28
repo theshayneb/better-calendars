@@ -57,6 +57,7 @@ export const COLLECTIONS: Record<string, Kind> = {
 	swarmSkipped: { kind: "set" },
 	swarmSkippedPlaces: { kind: "set" },
 	stepsWritten: { kind: "map" },
+	journalDone: { kind: "map" },
 	swarmQueue: {
 		kind: "list",
 		idOf: (q) => `${field(q, "device")}|${field(q, "at")}|${field(q, "venueId")}`,

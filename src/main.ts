@@ -1,5 +1,9 @@
 import { Notice, Platform, Plugin, TAbstractFile, WorkspaceLeaf, apiVersion, moment } from "obsidian";
 import { DiagnosticsModal } from "./ui/diagnostics";
+import { JournalModal, openJournal } from "./journal/checkin-modal";
+import { QuickCheck } from "./journal/quick-check";
+import { dayNote } from "./journal/journal";
+import { QuickState, quickDue } from "./journal/logic";
 import { LinkPeopleModal } from "./ui/link-people-modal";
 import { MoveNotesModal } from "./ui/move-notes-modal";
 import { HealthSignInError, syncSteps } from "./health/steps";
@@ -62,6 +66,11 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 	});
 }
 
+/** Per device: when the quick mood check last came up, and how often today. */
+const QUICK_CHECK_KEY = "better-calendars-quick-check";
+/** Per device: the day yesterday's missed check-in was last offered. */
+const JOURNAL_YESTERDAY_KEY = "better-calendars-journal-yesterday";
+
 export default class BetterCalendarsPlugin extends Plugin {
 	settings!: BetterCalendarsSettings;
 	manager!: CalendarManager;
@@ -84,6 +93,11 @@ export default class BetterCalendarsPlugin extends Plugin {
 	/** Errors worth reporting (newest last), for "Show diagnostics". Kept in memory only. */
 	private problems: { at: number; where: string; message: string; stack: string }[] = [];
 	private settingsOpened: number[] = [];
+	/** The quick mood check card. */
+	quickCheck!: QuickCheck;
+	/** Last key press or click in this window (ms): check-ins only come up while you're here. */
+	private pwLastActivity = 0;
+	private readonly pwLoadedAt = Date.now();
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
@@ -198,6 +212,23 @@ export default class BetterCalendarsPlugin extends Plugin {
 		this.settingTab = new BetterCalendarsSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
 
+		// Journal: the evening check-in (Media Manager's daily check-in opens it by this
+		// command) and the quick mood check during the day.
+		this.quickCheck = new QuickCheck(this);
+		this.registerDomEvent(document, "keydown", () => (this.pwLastActivity = Date.now()), true);
+		this.registerDomEvent(document, "pointerdown", () => (this.pwLastActivity = Date.now()), true);
+		this.addCommand({
+			id: "journal-check-in",
+			name: "Evening check-in",
+			callback: () => new JournalModal(this).open(),
+		});
+		this.addCommand({
+			id: "quick-mood-check",
+			name: "Quick mood check",
+			callback: () => this.quickCheck.show(),
+		});
+		this.addRibbonIcon("smile", "Quick mood check", () => this.quickCheck.show());
+
 		// Check-ins
 		this.addRibbonIcon("map-pin", "Check in", () => openCheckin(this));
 		this.addCommand({
@@ -225,7 +256,47 @@ export default class BetterCalendarsPlugin extends Plugin {
 			this.scheduleRefresh();
 			// Steps at 11:59 pm (looked at every 30 s; once a day, on the background device).
 			this.registerInterval(window.setInterval(() => void this.pwStepsAtMidnight(), 30_000));
+			// Journal: the quick mood check and yesterday's missed check-in (looked at every minute).
+			this.registerInterval(window.setInterval(() => this.pwJournalTick(), 60_000));
 		});
+	}
+
+	/**
+	 * Once a minute, while you're using this window (a key or click in the last minute, the
+	 * window in front, no pop-up open): yesterday's evening check-in if it was missed (asked
+	 * once a day per device, after 9 am, only when yesterday has a daily note), else the quick
+	 * mood check when it's due. Works on every device; what's done syncs through the settings.
+	 */
+	private pwJournalTick(): void {
+		const s = this.settings;
+		if (!s.journalEnabled) return;
+		if (document.hidden || !document.hasFocus() || Date.now() - this.pwLastActivity > 60_000) return;
+		if (document.querySelector(".modal-container") || this.quickCheck.pwShowing) return;
+		const now = moment();
+		const today = now.format("YYYY-MM-DD");
+		if (now.hours() >= 9 && this.app.loadLocalStorage(JOURNAL_YESTERDAY_KEY) !== today) {
+			this.app.saveLocalStorage(JOURNAL_YESTERDAY_KEY, today);
+			const yesterday = now.clone().subtract(1, "day");
+			if (!s.journalDone[yesterday.format("YYYY-MM-DD")] && dayNote(this, yesterday)) {
+				void openJournal(this, yesterday);
+				return;
+			}
+		}
+		if (s.journalDone[today]) return;
+		const stored = this.app.loadLocalStorage(QUICK_CHECK_KEY) as Partial<QuickState> | null;
+		const state: QuickState = {
+			day: typeof stored?.day === "string" ? stored.day : "",
+			count: typeof stored?.count === "number" ? stored.count : 0,
+			// Not right after Obsidian starts: the first one waits the usual hours.
+			last: typeof stored?.last === "number" ? stored.last : this.pwLoadedAt,
+		};
+		if (!quickDue(now, state, s.quickEveryHours, s.quickMaxPerDay)) return;
+		this.app.saveLocalStorage(QUICK_CHECK_KEY, {
+			day: today,
+			count: (state.day === today ? state.count : 0) + 1,
+			last: now.valueOf(),
+		});
+		this.quickCheck.show();
 	}
 
 	/** At 11:59 pm: write today's step total, once, if this device does background work and Sync has settled. */
@@ -279,6 +350,7 @@ export default class BetterCalendarsPlugin extends Plugin {
 	}
 
 	onunload(): void {
+		this.quickCheck?.hide();
 		document.body.removeClass("bc-hide-event-id");
 		document.body.removeClass("bc-hide-fsq");
 		if (this.settleTimer !== null) window.clearTimeout(this.settleTimer);

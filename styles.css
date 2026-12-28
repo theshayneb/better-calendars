@@ -817,3 +817,207 @@ textarea.bc-ci-input {
 .bc-section-body > .bc-section-heading.bc-subheading-2 {
 	padding-inline-start: var(--size-4-2);
 }
+
+/* Journal: the evening check-in */
+.bc-journal-modal {
+	width: min(620px, 100%);
+}
+.bc-journal-modal .modal-content {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-3);
+}
+.bc-jr-sub {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.bc-jr-q {
+	margin: 0;
+	font-size: var(--font-ui-large);
+	line-height: 1.3;
+}
+.bc-jr-groups {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
+}
+.bc-jr-group {
+	display: grid;
+	grid-template-columns: 96px minmax(0, 1fr);
+	gap: var(--size-4-2);
+	align-items: start;
+}
+.bc-jr-label {
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	color: var(--text-muted);
+	padding-top: 7px;
+}
+.bc-jr-mood {
+	padding-top: var(--size-4-3);
+	border-top: 1px solid var(--background-modifier-border);
+}
+.bc-jr-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+button.bc-jr-chip {
+	min-height: 32px;
+	padding: 0 12px;
+	border-radius: 99px;
+	font-size: var(--font-ui-small);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: none;
+}
+button.bc-jr-chip.bc-jr-square {
+	border-radius: var(--radius-s);
+	min-width: 40px;
+}
+button.bc-jr-chip.is-on {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-weight: var(--font-semibold);
+}
+.bc-jr-hint {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	margin-top: 4px;
+}
+.bc-jr-card {
+	background: var(--background-secondary);
+	border-radius: var(--radius-m);
+	padding: var(--size-4-2) var(--size-4-3);
+}
+.bc-jr-day {
+	display: grid;
+	grid-template-columns: 72px minmax(0, 1fr);
+	row-gap: 4px;
+	font-size: var(--font-ui-small);
+	margin-top: 6px;
+}
+.bc-jr-time {
+	color: var(--text-muted);
+}
+button.bc-jr-link {
+	align-self: flex-start;
+	background: none;
+	border: none;
+	box-shadow: none;
+	padding: 0;
+	height: auto;
+	color: var(--text-accent);
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+.bc-jr-text {
+	width: 100%;
+	resize: vertical;
+	font-size: var(--font-ui-medium);
+}
+.bc-jr-questions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-3);
+	padding-top: var(--size-4-3);
+	border-top: 1px solid var(--background-modifier-border);
+}
+.bc-jr-question {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.bc-jr-scale {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 6px;
+	max-width: 320px;
+}
+.bc-jr-foot {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-1);
+}
+.is-phone .bc-jr-group,
+.is-mobile .bc-jr-group {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 4px;
+}
+.is-mobile .bc-jr-label {
+	padding-top: 0;
+}
+.is-mobile button.bc-jr-chip {
+	min-height: 38px;
+	font-size: var(--font-ui-medium);
+}
+.is-mobile .bc-jr-scale {
+	max-width: none;
+}
+.is-mobile .bc-jr-foot button {
+	min-height: 44px;
+}
+
+/* Journal: the quick mood check */
+.bc-quick {
+	position: fixed;
+	right: 24px;
+	bottom: 24px;
+	width: 420px;
+	max-width: calc(100vw - 32px);
+	box-sizing: border-box;
+	z-index: var(--layer-notice);
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-l);
+	box-shadow: var(--shadow-l);
+	padding: var(--size-4-3) var(--size-4-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-3);
+}
+.bc-quick.is-phone {
+	left: 0;
+	right: 0;
+	bottom: 0;
+	width: auto;
+	max-width: none;
+	border-radius: var(--radius-l) var(--radius-l) 0 0;
+	padding-bottom: calc(var(--size-4-4) + env(safe-area-inset-bottom));
+}
+.bc-quick.is-phone button.bc-jr-chip {
+	min-height: 40px;
+	font-size: var(--font-ui-medium);
+}
+.bc-quick-head {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+.bc-quick-title {
+	font-weight: var(--font-bold);
+	flex: 1;
+}
+.bc-quick-time {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.bc-quick-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+}
+.bc-quick-buttons {
+	display: flex;
+	gap: var(--size-4-2);
+}
+.bc-quick-line {
+	width: 100%;
+}
+
+.bc-question-row .bc-question-text {
+	width: 280px;
+}

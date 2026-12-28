@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.0] - 2026-12-28
+
+- Journal check-ins, so your daily notes get your thoughts without you having to remember to write them:
+  - **Evening check-in** (command "Evening check-in"; Media Manager's daily check-in can end with it). Three short steps: how the day felt (tap feeling words, and your Mood for the day), one question about your day (a place you went or an event, with your events, places and steps shown; "Ask me something else" for another), and one good thing plus your 1–5 questions. Saved all at once at the end; Later saves nothing.
+  - **Quick mood check** during the day: a small card in the corner on a computer (a sheet at the bottom on a phone) that doesn't block typing. Tap a word or two and Save. Every 3 hours between 9 am and 9 pm, at most 3 a day, only while you're using that device. Also the smiley in the ribbon and the command "Quick mood check".
+  - Missed the evening check-in? The next morning, the first time you use Obsidian, it asks about yesterday (once).
+- Where it goes in the daily note: feeling words in **Feelings** (a list), your **Mood** only when it's empty or you pick one, each 1–5 answer in its own property (Present, Self_Care to start), entries like "04:42pm: …" in **Notes** (so your Journaling callout shows them), and the tag **good_thing** with one good thing.
+- Settings, under Journal: the property names, the feeling words (good, in between, hard), the quick check words, your Mood choices (best first, for the suggestion; "Fill in from my notes" gets them from your notes), how often the quick check comes, and the questions. Changing them never changes notes you already have.
+
 ## [1.6.3] - 2026-12-26
 
 - Bases Calendar view: taller day boxes (about half again as tall, on phones too), so the whole month is longer and each day shows up to 5 items before "+N more".

@@ -1,6 +1,7 @@
 import { CalendarSource } from "./types";
 import { AttendeeFilter, AttendeeFormat } from "./util/attendees";
 import { META_KEY, SyncMeta } from "./sync/merge";
+import type { FeelingWords, JournalQuestion } from "./journal/logic";
 
 export type WeekStart = "locale" | "sunday" | "monday";
 
@@ -84,6 +85,32 @@ export interface BetterCalendarsSettings {
 	healthProblem: string;
 	/** Totals the plugin wrote, by day ("YYYY-MM-DD"): only these may be updated later. */
 	stepsWritten: Record<string, number>;
+
+	// Journal check-ins
+	/** The evening check-in and the quick mood check. */
+	journalEnabled: boolean;
+	/** Daily note list property for the day's feelings (the quick and evening words). */
+	feelingsProperty: string;
+	/** Your own one-word Mood for the day: only filled when empty, or when you pick one. */
+	moodProperty: string;
+	/** Daily note list property the journal entries go in ("04:42pm: …"). */
+	journalProperty: string;
+	/** Tag added to the daily note with a "One good thing". */
+	goodThingTag: string;
+	/** Feeling words for the evening check-in, by kind. */
+	feelingWords: FeelingWords;
+	/** Words on the quick mood check. */
+	quickWords: string[];
+	/** Mood values, best first, for the suggestion; empty: the values in your notes, most used first. */
+	moodOptions: string[];
+	/** The 1–5 questions. */
+	journalQuestions: JournalQuestion[];
+	/** Hours between quick mood checks (0 = off). */
+	quickEveryHours: number;
+	/** Most quick mood checks a day. */
+	quickMaxPerDay: number;
+	/** Days whose evening check-in was saved, by day ("YYYY-MM-DD") → when. */
+	journalDone: Record<string, number>;
 	/** Property holding "lat, lng" in place notes. */
 	geolinkProperty: string;
 	/** Daily note property listing the places of the day. */
@@ -180,6 +207,25 @@ export const DEFAULT_SETTINGS: BetterCalendarsSettings = {
 	healthRefreshToken: "",
 	healthProblem: "",
 	stepsWritten: {},
+	journalEnabled: true,
+	feelingsProperty: "Feelings",
+	moodProperty: "Mood",
+	journalProperty: "Notes",
+	goodThingTag: "good_thing",
+	feelingWords: {
+		good: ["happy", "good", "calm", "focused", "proud", "grateful", "energized", "loved", "productive"],
+		between: ["tired", "meh", "bored", "scattered", "restless"],
+		hard: ["anxious", "stressed", "sad", "frustrated", "overwhelmed", "lonely"],
+	},
+	quickWords: ["good", "calm", "focused", "tired", "scattered", "bored", "anxious", "stressed"],
+	moodOptions: [],
+	journalQuestions: [
+		{ text: "Did I do my best to be present?", property: "Present" },
+		{ text: "Did I take care of myself?", property: "Self_Care" },
+	],
+	quickEveryHours: 3,
+	quickMaxPerDay: 3,
+	journalDone: {},
 	geolinkProperty: "Geolink",
 	dailyPlacesProperty: "Places",
 	hideFsq: true,
@@ -195,6 +241,13 @@ export const DEFAULT_SETTINGS: BetterCalendarsSettings = {
 	swarmSkippedPlaces: [],
 	ratingOptions: ["💣", "⭐⭐", "⭐⭐⭐", "⭐⭐⭐⭐", "🩷"],
 };
+
+function normalizeFeelingWords(raw: unknown): FeelingWords {
+	const o = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof FeelingWords, unknown>>;
+	const list = (v: unknown, d: string[]) => (Array.isArray(v) ? v.filter((w): w is string => typeof w === "string") : [...d]);
+	const d = DEFAULT_SETTINGS.feelingWords;
+	return { good: list(o.good, d.good), between: list(o.between, d.between), hard: list(o.hard, d.hard) };
+}
 
 export function normalizeCalendar(raw: unknown): CalendarSource {
 	const o = (raw ?? {}) as Record<string, unknown>;
@@ -240,6 +293,13 @@ export function normalizeSettings(raw: unknown): BetterCalendarsSettings {
 		swarmSkippedPlaces: arr(loaded.swarmSkippedPlaces, []),
 		ratingOptions: arr(loaded.ratingOptions, DEFAULT_SETTINGS.ratingOptions),
 		stepsWritten: obj(loaded.stepsWritten, {}),
+		journalDone: obj(loaded.journalDone, {}),
+		feelingWords: normalizeFeelingWords(loaded.feelingWords),
+		quickWords: arr(loaded.quickWords, DEFAULT_SETTINGS.quickWords).filter((w) => typeof w === "string"),
+		moodOptions: arr(loaded.moodOptions, []).filter((w) => typeof w === "string"),
+		journalQuestions: arr(loaded.journalQuestions, DEFAULT_SETTINGS.journalQuestions)
+			.filter((q) => q && typeof q === "object")
+			.map((q) => ({ text: String(q.text ?? ""), property: String(q.property ?? "") })),
 		nycTagAdded: true,
 	};
 	// Add "nyc" to an existing tag list once (1.1.2); removing it later sticks.

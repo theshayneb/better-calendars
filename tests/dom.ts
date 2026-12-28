@@ -32,6 +32,12 @@ proto.appendText = function (this: HTMLElement, t: string) {
 proto.toggle = function (this: HTMLElement, show: boolean) {
 	this.style.display = show ? "" : "none";
 };
+proto.hide = function (this: HTMLElement) {
+	this.style.display = "none";
+};
+proto.show = function (this: HTMLElement) {
+	this.style.display = "";
+};
 proto.addClass = function (this: HTMLElement, c: string) {
 	this.classList.add(c);
 };
