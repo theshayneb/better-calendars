@@ -813,9 +813,19 @@ textarea.bc-ci-input {
 	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 	border-radius: var(--radius-s);
 }
+/* Groups inside a section are set in a little. */
 .bc-section-body > .bc-section-heading.bc-subheading,
-.bc-section-body > .bc-section-heading.bc-subheading-2 {
-	padding-inline-start: var(--size-4-2);
+.bc-section-body > .bc-section-heading.bc-subheading-2,
+.bc-section-body .bc-section-body {
+	margin-inline-start: var(--size-4-4);
+}
+.bc-section-heading.bc-subheading .setting-item-name,
+.bc-section-heading.bc-subheading-2 .setting-item-name {
+	font-size: var(--font-ui-medium);
+}
+.bc-section-heading .setting-item-description {
+	font-size: var(--font-ui-smaller);
+	padding-inline-start: calc(var(--icon-s) + var(--size-4-1));
 }
 
 /* Journal: the evening check-in */

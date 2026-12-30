@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.8.0] - 2026-12-29
+
+- Settings: a shorter page. The settings you use most are in view, and the rest are in closed groups under **Advanced**. Every setting is still there, and nothing you've set changes.
+  - **This device** comes first, with "Run background tasks on this device".
+  - **Accounts** has the sign-ins for Google Health, Swarm and Place search. Each heading says whether it's connected; open it for the keys and sign-in steps.
+  - **Advanced** has Property names, Word lists (feelings, tags, ratings, tag per category), Fine-tuning (including the daily note folder, format and template) and Maintenance (one-time jobs).
+  - "Create daily notes ahead" is now under Calendar view.
+- Every heading folds, and each device remembers which ones you've folded.
+- Clearer names, such as "Folder for event notes" instead of "Folder".
+
 ## [1.7.2] - 2026-12-28
 
 - The evening check-in asks one of your 1–5 questions a day, picked at random. They take turns: each comes up once before any comes back, and never two days running. "Ask me a different one" swaps it until you've answered.

@@ -144,7 +144,7 @@ export async function searchPlaces(
 }
 
 const KEY_REJECTED =
-	"Foursquare rejected the API key. The Places API needs a Service API Key: in the Foursquare developer console, open your project, then Service API Keys, generate one and paste it under Settings → Better Calendars → Check-ins.";
+	"Foursquare rejected the API key. The Places API needs a Service API Key: in the Foursquare developer console, open your project, then Service API Keys, generate one and paste it under Settings → Better Calendars → Accounts → Place search.";
 const LEGACY_KEY = "Keys starting with fsq3 are the older kind and no longer work here.";
 
 export function swarmAuthorizeUrl(clientId: string): string {

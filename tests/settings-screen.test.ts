@@ -98,54 +98,119 @@ describe("settings screen", () => {
 		expect(t.fake.problems).toEqual(["Settings, Calendars: boom"]);
 	});
 
-	it("headings fold their settings; the category list starts folded; folding is remembered on this device", () => {
+	const heading = (t: { containerEl: HTMLElement }, name: string) =>
+		Array.from(t.containerEl.querySelectorAll<HTMLElement>(".bc-section-heading")).find(
+			(h) => h.querySelector(".setting-item-name")?.textContent === name
+		)!;
+	/** What a heading folds: the element right after it. */
+	const under = (t: { containerEl: HTMLElement }, name: string) => heading(t, name).nextElementSibling as HTMLElement;
+
+	it("every heading folds what's under it; folding is remembered on this device", () => {
 		const t = tab({ categoryTags: { a: { name: "Pizza place", tag: "food" } } });
+		document.body.appendChild(t.containerEl);
 		t.display();
-		const heading = (name: string) =>
-			Array.from(t.containerEl.querySelectorAll<HTMLElement>(".bc-section-heading")).find(
-				(h) => h.querySelector(".setting-item-name")?.textContent === name
-			)!;
-		let text = visibleText(t.containerEl);
-		expect(text).toContain("Tag per category");
-		expect(text).not.toContain("Pizza place");
-		expect(text).toContain("Places folder");
-		expect(heading("Tag per category").getAttribute("aria-expanded")).toBe("false");
+		const headings = Array.from(t.containerEl.querySelectorAll<HTMLElement>(".setting-item-heading"));
+		expect(headings).toHaveLength(18);
+		for (const h of headings) {
+			const body = h.nextElementSibling as HTMLElement;
+			expect(body.classList.contains("bc-section-body")).toBe(true);
+			const was = h.getAttribute("aria-expanded");
+			h.click();
+			expect(h.getAttribute("aria-expanded")).toBe(was === "true" ? "false" : "true");
+			expect(body.style.display === "none").toBe(was === "true");
+			h.click();
+			expect(h.getAttribute("aria-expanded")).toBe(was);
+		}
 
-		heading("Tag per category").click();
+		// Lists, sign-in details and Advanced's groups start folded; the rest is open.
+		const closed = headings.filter((h) => h.getAttribute("aria-expanded") === "false").map((h) => h.querySelector(".setting-item-name")!.textContent);
+		expect(closed).toEqual(["Google Health", "Swarm", "Place search", "Questions", "Property names", "Word lists", "Tag per category", "Fine-tuning", "Maintenance"]);
+
+		// Folding a heading hides the groups inside it too.
+		heading(t, "Word lists").click();
+		heading(t, "Tag per category").click();
 		expect(visibleText(t.containerEl)).toContain("Pizza place");
-
-		// Folding Check-ins hides its subsections too; other sections stay.
-		heading("Check-ins").click();
-		text = visibleText(t.containerEl);
-		expect(text).toContain("Check-ins");
-		expect(text).not.toContain("Place notes");
-		expect(text).not.toContain("Pizza place");
-		expect(text).toContain("Steps");
-		expect(text).toContain("Import events automatically");
+		heading(t, "Advanced").click();
+		expect(visibleText(t.containerEl)).not.toContain("Pizza place");
+		expect(visibleText(t.containerEl)).toContain("Steps");
 
 		// Keyboard works too.
-		heading("Event notes").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+		heading(t, "Event notes").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
 		expect(visibleText(t.containerEl)).not.toContain("Import events automatically");
 
 		// Redrawn (e.g. after a button): same folding.
 		t.display();
-		text = visibleText(t.containerEl);
-		expect(text).not.toContain("Place notes");
-		expect(text).not.toContain("Import events automatically");
-		heading("Check-ins").click();
+		expect(visibleText(t.containerEl)).not.toContain("Import events automatically");
+		heading(t, "Advanced").click();
 		expect(visibleText(t.containerEl)).toContain("Pizza place");
+		t.containerEl.remove();
 	});
 
-	it("draws the Journal section: properties, feeling words and the 1–5 questions", () => {
+	it("has every setting, each in its group", () => {
+		const t = tab({
+			calendars: [{ id: "1", name: "Work", url: "x" }],
+			healthRefreshToken: "t",
+			swarmToken: "t",
+			swarmQueue: [{ placeName: "Cafe", lastError: "" }],
+			categoryTags: { a: { name: "Pizza place", tag: "food" } },
+		});
+		t.display();
+		expect(t.fake.problems).toEqual([]);
+		const rows: Record<string, string[]> = {};
+		for (const row of Array.from(t.containerEl.querySelectorAll(".setting-item:not(.setting-item-heading)"))) {
+			const name = row.querySelector(".setting-item-name")!.textContent!;
+			const group = row.closest(".bc-section-body")!.previousElementSibling!.querySelector(".setting-item-name")!.textContent!;
+			(rows[group] ??= []).push(name || row.querySelector("button")!.textContent!);
+		}
+		expect(rows).toEqual({
+			"This device": ["Run background tasks on this device"],
+			"Google Health": ["Client ID", "Client secret", "Google account", "Finish signing in"],
+			Swarm: ["Swarm account", "Client ID", "Client secret"],
+			"Place search": ["Service API key"],
+			Calendars: ["Work", "Add calendar"],
+			"Event notes": [
+				"Import events automatically", "Days ahead", "Folder for event notes", "Template for event notes", "File name for event notes",
+				"Keep people up to date", "Attendees", "Link guests without a note", "Run Templater on new notes", "Import now",
+			],
+			"Calendar view": ["Start week on", "Show week numbers", "Open calendar on startup", "Confirm before creating a daily note", "Create daily notes ahead"],
+			Journal: ["Journal check-ins", "Quick mood check"],
+			Questions: ["", "", "Add question"],
+			"Check-ins": ["Places folder"],
+			Steps: ["Write steps into daily notes"],
+			"Property names": [
+				"Event date", "People", "Event end date", "Hide event_id property", "Coordinates", "Places in daily notes", "Hide fsq property",
+				"Steps", "Journal", "Feelings", "Mood", "Good thing tag", "Question", "Rating",
+			],
+			"Word lists": [
+				"Your tags", "Rating choices", "Always add", "Tags that add another tag",
+				"Good feelings", "In-between feelings", "Hard feelings", "Quick check words", "Mood choices",
+			],
+			"Tag per category": ["Pizza place"],
+			"Fine-tuning": [
+				"Days back", "Refresh every (minutes)", "Fill empty properties", "Include times", "Show guests without a note as", "People folder", "Leave out attendees",
+				"Daily note date format", "Daily note folder", "Daily note template",
+			],
+			Maintenance: ["Move existing event notes", "Link existing notes", "Forget import history", "Swarm history", "Waiting for Swarm", "Fill in steps now"],
+		});
+	});
+
+	it("the account headings say whether you're connected, without opening them", () => {
+		const off = tab({});
+		off.display();
+		expect(visibleText(heading(off, "Swarm"))).toContain("Not connected");
+		expect(visibleText(heading(off, "Place search"))).toContain("No key yet");
+		const on = tab({ swarmToken: "t", swarmUser: "Sam", fsqApiKey: "k", healthRefreshToken: "t" });
+		on.display();
+		expect(visibleText(heading(on, "Swarm"))).toContain("Connected as Sam");
+		expect(visibleText(heading(on, "Place search"))).toContain("Key saved");
+		expect(visibleText(heading(on, "Google Health"))).toContain("Connected.");
+	});
+
+	it("the journal questions are editable under Questions", () => {
 		const t = tab({});
 		t.display();
-		const text = visibleText(t.containerEl);
-		expect(text).toContain("Journal check-ins");
-		expect(text).toContain("Good feelings");
-		expect(text).toContain("Mood choices");
-		const inputs = Array.from(t.containerEl.querySelectorAll<HTMLInputElement>(".bc-question-row input"));
+		const inputs = Array.from(under(t, "Questions").querySelectorAll<HTMLInputElement>(".bc-question-row input"));
 		expect(inputs.map((i) => i.value)).toEqual(["Did I do my best to be present?", "Did I take care of myself?"]);
-		expect(text).toContain("Question property");
 	});
 
 	it("draws quickly with a big history", () => {
@@ -197,12 +262,13 @@ describe("settings screen", () => {
 		let text = visibleText(off.containerEl);
 		expect(text).toContain("Write steps into daily notes");
 		expect(text).toContain("Not connected.");
-		expect(text).not.toContain("Fill in steps now");
+		expect(off.containerEl.textContent).not.toContain("Fill in steps now");
 		const on = tab({ healthRefreshToken: "rt", healthProblem: "Google Health sign-in stopped working (invalid_grant). Connect again in the settings." });
 		on.display();
 		text = visibleText(on.containerEl);
+		// The problem shows on the folded heading.
 		expect(text).toContain("sign-in stopped working");
-		expect(text).toContain("Fill in steps now");
+		expect(on.containerEl.textContent).toContain("Fill in steps now");
 		expect(on.fake.problems).toEqual([]);
 	});
 });

@@ -47,7 +47,7 @@ export class ReviewModal extends Modal {
 		this.pwFooter();
 		if (!this.plugin.settings.swarmToken) {
 			this.contentEl.createEl("p", {
-				text: "Connect Swarm first: Settings → Better Calendars → Check-ins → Swarm.",
+				text: "Connect Swarm first: Settings → Better Calendars → Accounts → Swarm.",
 			});
 			this.pwFooterFor(0);
 			return;

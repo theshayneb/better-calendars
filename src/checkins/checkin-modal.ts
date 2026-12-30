@@ -81,8 +81,8 @@ export class CheckinModal extends Modal {
 			this.setTitle("Check in");
 			this.contentEl.createEl("p", {
 				text: key
-					? "The Service API key setting holds your Client Secret. Place search needs a Service API Key: see Settings → Better Calendars → Check-ins."
-					: "Add your Foursquare Service API Key under Settings → Better Calendars → Check-ins first.",
+					? "The Service API key setting holds your Client Secret. Place search needs a Service API Key: see Settings → Better Calendars → Accounts → Place search."
+					: "Add your Foursquare Service API Key under Settings → Better Calendars → Accounts → Place search first.",
 			});
 			return;
 		}
