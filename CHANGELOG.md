@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.8.1] - 2026-12-29
+
+- Settings: what's inside a heading now lines up under the heading's text, one step further in per level. Before, headings sat further in than their own settings. Closed headings are closer together, and group headings are a size smaller than section headings.
+
 ## [1.8.0] - 2026-12-29
 
 - Settings: a shorter page. The settings you use most are in view, and the rest are in closed groups under **Advanced**. Every setting is still there, and nothing you've set changes.
