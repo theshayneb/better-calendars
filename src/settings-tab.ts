@@ -28,10 +28,12 @@ const DEFAULT_FOLDED = new Set([
 	"Swarm",
 	"Place search",
 	"Questions",
-	"Property names",
-	"Word lists",
+	"Event notes: more",
+	"Journal: more",
+	"Check-ins: more",
+	"Steps: more",
 	"Tag per category",
-	"Fine-tuning",
+	"Daily notes",
 	"Maintenance",
 ]);
 
@@ -48,10 +50,12 @@ type Slots = Record<
 	| "questions"
 	| "places"
 	| "steps"
-	| "names"
-	| "words"
+	| "eventsMore"
+	| "journalMore"
+	| "placesMore"
+	| "stepsMore"
 	| "categories"
-	| "tuning"
+	| "dailyNotes"
 	| "upkeep",
 	HTMLElement
 >;
@@ -63,6 +67,8 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 
 	private pwSaveTimer: number | null = null;
 	private pwSlots!: Slots;
+	/** The headings now on the page, for "Expand all" and "Collapse all". */
+	private pwHeadings: { key: string; show: (open: boolean) => void }[] = [];
 
 	/**
 	 * Saving merges with the settings file (read, merge, write), which takes
@@ -216,7 +222,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			MAX_DAYS_AHEAD
 		);
 		intSetting(
-			new Setting(at.tuning)
+			new Setting(at.eventsMore)
 				.setName("Days back")
 				.setDesc("Also import events from this many past days."),
 			() => settings.importDaysBack,
@@ -225,7 +231,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			30
 		);
 		intSetting(
-			new Setting(at.tuning)
+			new Setting(at.eventsMore)
 				.setName("Refresh every (minutes)")
 				.setDesc("How often calendars are checked for new events."),
 			() => settings.refreshMinutes,
@@ -279,7 +285,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			.setName("Move existing event notes")
 			.setDesc("Move event notes made before you changed the folder or file name into the folders they'd get now. You review every note first.")
 			.addButton((b) => b.setButtonText("Review").onClick(() => this.plugin.openMoveNotes()));
-		new Setting(at.names)
+		new Setting(at.eventsMore)
 			.setName("Event date")
 			.setDesc("Property that holds the event's date. If your template doesn't set it, it is added. When an event moves to another day, this property and the file name are updated.")
 			.addText((t) =>
@@ -291,16 +297,16 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 						await save();
 					})
 			);
-		new Setting(at.tuning)
+		new Setting(at.eventsMore)
 			.setName("Fill empty properties")
-			.setDesc("Fill properties your template leaves empty, by name: the date, end date and people properties (under Property names), and title, start, end, time, location, link, organizer, calendar and description. Properties with a value or a variable are left as they are.")
+			.setDesc("Fill properties your template leaves empty, by name: the date, end date and people properties (named here too), and title, start, end, time, location, link, organizer, calendar and description. Properties with a value or a variable are left as they are.")
 			.addToggle((t) =>
 				t.setValue(settings.fillEmptyProperties).onChange(async (v) => {
 					settings.fillEmptyProperties = v;
 					await save();
 				})
 			);
-		new Setting(at.tuning)
+		new Setting(at.eventsMore)
 			.setName("Include times")
 			.setDesc("Write the start and end time into the date and end date properties of timed events, e.g. 2026-10-12T15:00 (an Obsidian date & time property). All-day events get just the date.")
 			.addToggle((t) =>
@@ -318,7 +324,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					await save();
 				})
 			);
-		new Setting(at.names)
+		new Setting(at.eventsMore)
 			.setName("People")
 			.setDesc("Property that gets the guests list when it is empty in your template.")
 			.addText((t) =>
@@ -330,7 +336,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 						await save();
 					})
 			);
-		new Setting(at.names)
+		new Setting(at.eventsMore)
 			.setName("Event end date")
 			.setDesc("Property that holds the event's end date, e.g. End_Date: {{end_date}} in your template. It is updated when an event moves, but never added.")
 			.addText((t) =>
@@ -342,7 +348,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 						await save();
 					})
 			);
-		new Setting(at.names)
+		new Setting(at.eventsMore)
 			.setName("Hide event_id property")
 			.setDesc("Hide the event_id property in the properties panel. It stays in the note, because that's how event notes are recognized.")
 			.addToggle((t) =>
@@ -367,7 +373,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 						await save();
 					})
 			);
-		new Setting(at.tuning)
+		new Setting(at.eventsMore)
 			.setName("Show guests without a note as")
 			.addDropdown((d) =>
 				d
@@ -379,7 +385,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 						await save();
 					})
 			);
-		new Setting(at.tuning)
+		new Setting(at.eventsMore)
 			.setName("People folder")
 			.setDesc("Guests are linked to a note in this folder when its name or one of its aliases matches. A note anywhere in the vault whose Email property matches the guest's email is linked too. Empty searches the whole vault.")
 			.addText((t) => {
@@ -407,7 +413,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					await save();
 				})
 			);
-		new Setting(at.tuning)
+		new Setting(at.eventsMore)
 			.setName("Leave out attendees")
 			.setDesc("Names or email addresses to never list, separated by commas. For example your own.")
 			.addText((t) =>
@@ -501,11 +507,11 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 
 		section("Daily notes", () => {
 		const core = coreDailyNoteOptions(this.app);
-		at.tuning.createEl("p", {
+		at.dailyNotes.createEl("p", {
 			cls: "setting-item-description",
 			text: "Daily notes: empty fields use the settings of the Periodic Notes plugin if its daily notes are on, otherwise those of the core daily notes plugin.",
 		});
-		new Setting(at.tuning)
+		new Setting(at.dailyNotes)
 			.setName("Daily note date format")
 			.setDesc(`Preview: ${moment().format(settings.dailyFormat || core.format || DEFAULT_DAILY_FORMAT)}`)
 			.addText((t) =>
@@ -517,7 +523,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 						await save();
 					})
 			);
-		new Setting(at.tuning)
+		new Setting(at.dailyNotes)
 			.setName("Daily note folder")
 			.setDesc("Where daily notes are created.")
 			.addText((t) => {
@@ -538,7 +544,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			: resolveTemplateFile(this.app, dailyTemplate)
 				? `Using "${dailyTemplate}".`
 				: `"${dailyTemplate}" was not found.`;
-		new Setting(at.tuning)
+		new Setting(at.dailyNotes)
 			.setName("Daily note template")
 			.setDesc(templateStatus + " Template file for new daily notes. Supports {{date}}, {{time}}, {{title}}, {{date:FORMAT}}, {{date+1d:FORMAT}}, {{yesterday}} and {{tomorrow}}, all relative to the note's own date.")
 			.addText((t) => {
@@ -578,13 +584,19 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 	private pwLayout(): Slots {
 		const s = this.plugin.settings;
 		const page = this.containerEl;
+		this.pwHeadings = [];
+		const buttons = page.createDiv({ cls: "bc-settings-buttons" });
+		buttons.createEl("button", { text: "Expand all" }).addEventListener("click", () => this.pwSetAllOpen(true));
+		buttons.createEl("button", { text: "Collapse all" }).addEventListener("click", () => this.pwSetAllOpen(false));
 		const device = this.pwHeading(page, "This device");
 		const accounts = this.pwHeading(page, "Accounts");
 		const health = this.pwHeading(accounts, "Google Health", 2, s.healthProblem || (s.healthRefreshToken ? "Connected. Used for steps." : "Not connected. Used for steps."), Boolean(s.healthProblem));
 		const swarm = this.pwHeading(accounts, "Swarm", 2, s.swarmToken ? `Connected as ${s.swarmUser || "your account"}. Used for check-ins.` : "Not connected. Used for check-ins.");
 		const placeSearch = this.pwHeading(accounts, "Place search", 2, s.fsqApiKey ? "Key saved. Used to find places when you check in." : "No key yet. Used to find places when you check in.");
 		const calendars = this.pwHeading(page, "Calendars");
-		const events = this.pwHeading(page, "Event notes");
+		const eventsSection = this.pwHeading(page, "Event notes");
+		const events = eventsSection.createDiv();
+		const eventsMore = this.pwMore(eventsSection, "Event notes");
 		const view = this.pwHeading(page, "Calendar view");
 		const journalSection = this.pwHeading(page, "Journal");
 		const journal = journalSection.createDiv();
@@ -594,30 +606,33 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			2,
 			"The evening check-in asks one of these each day, answered 1 to 5, picked at random. They take turns: each comes up once before any comes back, never two days running. Editing them never changes past notes."
 		);
-		const places = this.pwHeading(page, "Check-ins");
-		const steps = this.pwHeading(page, "Steps");
-		const advanced = this.pwHeading(page, "Advanced");
-		const names = this.pwHeading(advanced, "Property names", 2, "What your notes call each thing.");
-		const wordLists = this.pwHeading(advanced, "Word lists", 2, "The words, tags and ratings you're offered.");
-		const words = wordLists.createDiv();
+		const journalMore = this.pwMore(journalSection, "Journal");
+		const placesSection = this.pwHeading(page, "Check-ins");
+		const places = placesSection.createDiv();
+		const placesMoreSection = this.pwMore(placesSection, "Check-ins");
+		const placesMore = placesMoreSection.createDiv();
 		const categories = this.pwHeading(
-			wordLists,
+			placesMoreSection,
 			"Tag per category",
 			3,
 			Object.keys(s.categoryTags).length === 0
 				? "Filled in as you check in: the first time a category has no tag, you're asked."
 				: "Remembered when you check in. Remove one to be asked again."
 		);
-		const tuning = this.pwHeading(advanced, "Fine-tuning", 2, "Import details, guests and daily notes.");
+		const stepsSection = this.pwHeading(page, "Steps");
+		const steps = stepsSection.createDiv();
+		const stepsMore = this.pwMore(stepsSection, "Steps");
+		const advanced = this.pwHeading(page, "Advanced");
+		const dailyNotes = this.pwHeading(advanced, "Daily notes", 2, "Where your daily notes are, for everything above.");
 		const upkeep = this.pwHeading(advanced, "Maintenance", 2, "One-time jobs and repairs.");
-		return { device, health, swarm, placeSearch, calendars, events, view, journal, questions, places, steps, names, words, categories, tuning, upkeep };
+		return { device, health, swarm, placeSearch, calendars, events, eventsMore, view, journal, questions, journalMore, places, placesMore, categories, steps, stepsMore, dailyNotes, upkeep };
 	}
 
 	/**
 	 * A heading that folds what's under it; returns the element to draw that in.
 	 * What's folded is remembered per device (local storage), not synced.
 	 */
-	private pwHeading(parent: HTMLElement, name: string, level: 1 | 2 | 3 = 1, desc = "", warn = false): HTMLElement {
+	private pwHeading(parent: HTMLElement, name: string, level: 1 | 2 | 3 = 1, desc = "", warn = false, key = name): HTMLElement {
 		const row = new Setting(parent).setName(name).setHeading();
 		if (level > 1) row.setClass(level === 2 ? "bc-subheading" : "bc-subheading-2");
 		if (desc) row.setDesc(desc);
@@ -635,12 +650,12 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			heading.toggleClass("is-collapsed", !open);
 			heading.setAttribute("aria-expanded", String(open));
 		};
-		show(!(this.pwFolded()[name] ?? DEFAULT_FOLDED.has(name)));
+		show(!(this.pwFolded()[key] ?? DEFAULT_FOLDED.has(key)));
 		const flip = () => {
 			const open = body.style.display === "none";
 			show(open);
 			const now = this.pwFolded();
-			now[name] = !open;
+			now[key] = !open;
 			this.pwSaveFolded(now);
 		};
 		heading.addEventListener("click", flip);
@@ -649,7 +664,22 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			e.preventDefault();
 			flip();
 		});
+		this.pwHeadings.push({ key, show });
 		return body;
+	}
+
+	/** The rarely needed settings of one part of the page. */
+	private pwMore(parent: HTMLElement, section: string): HTMLElement {
+		return this.pwHeading(parent, "More", 3, "", false, `${section}: more`);
+	}
+
+	private pwSetAllOpen(open: boolean): void {
+		const folded = this.pwFolded();
+		for (const { key, show } of this.pwHeadings) {
+			show(open);
+			folded[key] = !open;
+		}
+		this.pwSaveFolded(folded);
 	}
 
 	private pwFolded(): Record<string, boolean> {
@@ -693,7 +723,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 			.addButton((b) => b.setButtonText("Open the evening check-in").onClick(() => new JournalModal(this.plugin).open()));
 
 		const prop = (name: string, desc: string, get: () => string, set: (v: string) => void, placeholder: string) =>
-			new Setting(at.names).setName(name).setDesc(desc).addText((t) =>
+			new Setting(at.journalMore).setName(name).setDesc(desc).addText((t) =>
 				t
 					.setPlaceholder(placeholder)
 					.setValue(get())
@@ -708,7 +738,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 		prop("Good thing tag", "Added to the daily note when you write one good thing.", () => s.goodThingTag, (v) => (s.goodThingTag = v.replace(/^#/, "")), "good_thing");
 
 		const area = (name: string, desc: string, get: () => string[], set: (v: string[]) => void) =>
-			new Setting(at.words)
+			new Setting(at.journalMore)
 				.setName(name)
 				.setDesc(desc)
 				.addTextArea((t) => {
@@ -769,7 +799,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 				});
 			});
 
-		new Setting(at.names)
+		new Setting(at.journalMore)
 			.setName("Question")
 			.setDesc("Holds the day's question, so you can tell answers to each one apart.")
 			.addText((t) =>
@@ -778,7 +808,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					await save();
 				})
 			);
-		new Setting(at.names)
+		new Setting(at.journalMore)
 			.setName("Rating")
 			.setDesc("Holds your 1 to 5 answer, as a number.")
 			.addText((t) =>
@@ -839,7 +869,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					await save();
 				})
 			);
-		new Setting(at.names)
+		new Setting(at.stepsMore)
 			.setName("Steps")
 			.setDesc("The daily note property for the step total.")
 			.addText((t) =>
@@ -1095,7 +1125,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					void save();
 				});
 			});
-		new Setting(at.names)
+		new Setting(at.placesMore)
 			.setName("Coordinates")
 			.setDesc("Place note property with \"lat, lng\".")
 			.addText((t) =>
@@ -1107,7 +1137,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 						await save();
 					})
 			);
-		new Setting(at.names)
+		new Setting(at.placesMore)
 			.setName("Places in daily notes")
 			.setDesc("Daily note property that lists the day's places.")
 			.addText((t) =>
@@ -1119,7 +1149,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 						await save();
 					})
 			);
-		new Setting(at.names)
+		new Setting(at.placesMore)
 			.setName("Hide fsq property")
 			.setDesc("Hide the fsq property in the properties panel. It stays in the note, because that's how places are recognized.")
 			.addToggle((t) =>
@@ -1129,7 +1159,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					await save();
 				})
 			);
-		new Setting(at.words)
+		new Setting(at.placesMore)
 			.setName("Your tags")
 			.setDesc("Offered as chips when you check in. Separate with commas.")
 			.addTextArea((t) =>
@@ -1138,7 +1168,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					await save();
 				})
 			);
-		new Setting(at.words)
+		new Setting(at.placesMore)
 			.setName("Rating choices")
 			.setDesc("The ratings offered when checking in or reviewing, in order. Separate with commas.")
 			.addText((t) =>
@@ -1150,7 +1180,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					await save();
 				})
 			);
-		new Setting(at.words)
+		new Setting(at.placesMore)
 			.setName("Always add")
 			.setDesc("Tags every place note gets.")
 			.addText((t) =>
@@ -1159,7 +1189,7 @@ export class BetterCalendarsSettingTab extends PluginSettingTab {
 					await save();
 				})
 			);
-		new Setting(at.words)
+		new Setting(at.placesMore)
 			.setName("Tags that add another tag")
 			.setDesc("One per line, e.g. \"pizza: food\": a place tagged pizza also gets food.")
 			.addTextArea((t) => {

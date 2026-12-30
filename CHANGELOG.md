@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.8.2] - 2026-12-29
+
+- Settings: the same layout as the other plugins. Settings that belong to one part, such as its property names and word lists, are now under **More** in that part (Event notes, Journal, Check-ins and Steps) instead of under Advanced. **Advanced** keeps what's for the whole plugin: the daily note folder, format and template, and Maintenance. Nothing you've set changes.
+- "Expand all" and "Collapse all" buttons at the top of the settings.
+
 ## [1.8.1] - 2026-12-29
 
 - Settings: what's inside a heading now lines up under the heading's text, one step further in per level. Before, headings sat further in than their own settings. Closed headings are closer together, and group headings are a size smaller than section headings.

@@ -110,7 +110,7 @@ describe("settings screen", () => {
 		document.body.appendChild(t.containerEl);
 		t.display();
 		const headings = Array.from(t.containerEl.querySelectorAll<HTMLElement>(".setting-item-heading"));
-		expect(headings).toHaveLength(18);
+		expect(headings).toHaveLength(20);
 		for (const h of headings) {
 			const body = h.nextElementSibling as HTMLElement;
 			expect(body.classList.contains("bc-section-body")).toBe(true);
@@ -124,13 +124,13 @@ describe("settings screen", () => {
 
 		// Lists, sign-in details and Advanced's groups start folded; the rest is open.
 		const closed = headings.filter((h) => h.getAttribute("aria-expanded") === "false").map((h) => h.querySelector(".setting-item-name")!.textContent);
-		expect(closed).toEqual(["Google Health", "Swarm", "Place search", "Questions", "Property names", "Word lists", "Tag per category", "Fine-tuning", "Maintenance"]);
+		expect(closed).toEqual(["Google Health", "Swarm", "Place search", "More", "Questions", "More", "More", "Tag per category", "More", "Daily notes", "Maintenance"]);
 
 		// Folding a heading hides the groups inside it too.
-		heading(t, "Word lists").click();
+		(under(t, "Check-ins").querySelector(".bc-section-heading") as HTMLElement).click();
 		heading(t, "Tag per category").click();
 		expect(visibleText(t.containerEl)).toContain("Pizza place");
-		heading(t, "Advanced").click();
+		heading(t, "Check-ins").click();
 		expect(visibleText(t.containerEl)).not.toContain("Pizza place");
 		expect(visibleText(t.containerEl)).toContain("Steps");
 
@@ -141,8 +141,15 @@ describe("settings screen", () => {
 		// Redrawn (e.g. after a button): same folding.
 		t.display();
 		expect(visibleText(t.containerEl)).not.toContain("Import events automatically");
-		heading(t, "Advanced").click();
+		heading(t, "Check-ins").click();
 		expect(visibleText(t.containerEl)).toContain("Pizza place");
+
+		const [expand, collapse] = Array.from(t.containerEl.querySelectorAll<HTMLElement>(".bc-settings-buttons button"));
+		const states = () => new Set(Array.from(t.containerEl.querySelectorAll(".bc-section-heading")).map((h) => h.getAttribute("aria-expanded")));
+		expand.click();
+		expect(states()).toEqual(new Set(["true"]));
+		collapse.click();
+		expect(states()).toEqual(new Set(["false"]));
 		t.containerEl.remove();
 	});
 
@@ -159,7 +166,9 @@ describe("settings screen", () => {
 		const rows: Record<string, string[]> = {};
 		for (const row of Array.from(t.containerEl.querySelectorAll(".setting-item:not(.setting-item-heading)"))) {
 			const name = row.querySelector(".setting-item-name")!.textContent!;
-			const group = row.closest(".bc-section-body")!.previousElementSibling!.querySelector(".setting-item-name")!.textContent!;
+			const headingOf = (body: Element) => body.previousElementSibling!.querySelector(".setting-item-name")!.textContent!;
+			const body = row.closest(".bc-section-body")!;
+			const group = headingOf(body) === "More" ? `${headingOf(body.parentElement!.closest(".bc-section-body")!)}: more` : headingOf(body);
 			(rows[group] ??= []).push(name || row.querySelector("button")!.textContent!);
 		}
 		expect(rows).toEqual({
@@ -177,19 +186,18 @@ describe("settings screen", () => {
 			Questions: ["", "", "Add question"],
 			"Check-ins": ["Places folder"],
 			Steps: ["Write steps into daily notes"],
-			"Property names": [
-				"Event date", "People", "Event end date", "Hide event_id property", "Coordinates", "Places in daily notes", "Hide fsq property",
-				"Steps", "Journal", "Feelings", "Mood", "Good thing tag", "Question", "Rating",
+			"Event notes: more": [
+				"Days back", "Refresh every (minutes)", "Event date", "Fill empty properties", "Include times", "People", "Event end date", "Hide event_id property",
+				"Show guests without a note as", "People folder", "Leave out attendees",
 			],
-			"Word lists": [
-				"Your tags", "Rating choices", "Always add", "Tags that add another tag",
-				"Good feelings", "In-between feelings", "Hard feelings", "Quick check words", "Mood choices",
+			"Journal: more": [
+				"Journal", "Feelings", "Mood", "Good thing tag",
+				"Good feelings", "In-between feelings", "Hard feelings", "Quick check words", "Mood choices", "Question", "Rating",
 			],
+			"Check-ins: more": ["Coordinates", "Places in daily notes", "Hide fsq property", "Your tags", "Rating choices", "Always add", "Tags that add another tag"],
+			"Steps: more": ["Steps"],
 			"Tag per category": ["Pizza place"],
-			"Fine-tuning": [
-				"Days back", "Refresh every (minutes)", "Fill empty properties", "Include times", "Show guests without a note as", "People folder", "Leave out attendees",
-				"Daily note date format", "Daily note folder", "Daily note template",
-			],
+			"Daily notes": ["Daily note date format", "Daily note folder", "Daily note template"],
 			Maintenance: ["Move existing event notes", "Link existing notes", "Forget import history", "Swarm history", "Waiting for Swarm", "Fill in steps now"],
 		});
 	});

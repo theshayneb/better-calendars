@@ -840,6 +840,10 @@ textarea.bc-ci-input {
 .bc-section-body {
 	margin-inline-start: calc(var(--icon-s) + var(--size-4-2));
 }
+.bc-settings-buttons {
+	display: flex;
+	gap: var(--size-4-2);
+}
 .bc-section-body p.setting-item-description {
 	margin: 0 0 var(--size-4-3);
 	padding-top: 0;
