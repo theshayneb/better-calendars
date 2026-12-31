@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.8.4] - 2026-12-31
+
+- Save a place from Google Maps: a short link on its own (maps.app.goo.gl/…) is read more ways: the address it leads to, the place link hidden in Google's page (also behind a consent page), the page's title, and, asked again as a desktop browser, the page Google sends computers. When only the spot can be read, it lists the places at that spot to pick from.
+- When it still can't tell which place it is, it says what Google sent back (also in "Show diagnostics"), so it can be fixed.
+
 ## [1.8.3] - 2026-12-31
 
 - New command "Save a place from a Google Maps link". In Google Maps, tap Share on a place and copy it (or copy its link), then run the command: what you copied is already in the box. It finds the place, best match first, and makes its place note the same way a check-in does (address, Geolink, the Google Maps link you shared in Link), with your tags and rating, but no visit. If you already have a note for it, it fills in what that note is missing. The new note opens when it's saved.

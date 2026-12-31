@@ -3,8 +3,8 @@
 import { Modal, Notice, requestUrl } from "obsidian";
 import type BetterCalendarsPlugin from "../main";
 import { FoursquareError, searchPlaces } from "./foursquare";
-import { FsqPlace, PlaceNoteInfo, matchPlaceNote } from "./logic";
-import { SharedPlace, isMapsLink, isShortLink, parseShared, rankFound, readMapsPage } from "./maps-link";
+import { FsqPlace, LatLng, PlaceNoteInfo, matchPlaceNote } from "./logic";
+import { SharedPlace, describePage, isMapsLink, isShortLink, parseShared, rankFound, readMapsPage, readMapsUrl } from "./maps-link";
 import { listPlaceNotes, recordVisit, suggestedNoteName } from "./place-notes";
 import { TagPicker, currentRating, noteNameField, ratingField } from "./tag-picker";
 import { markOwnWrite } from "../sync/settle";
@@ -70,24 +70,65 @@ export class SavePlaceModal extends Modal {
 		window.setTimeout(() => box.focus(), 0);
 	}
 
+	/** Why the last short link couldn't be read (what Google sent), shown and kept for diagnostics. */
+	private pwWhy = "";
+
 	/** What the pasted text says, following a short link when it says too little. */
 	private async pwRead(text: string): Promise<SharedPlace> {
 		const shared = parseShared(text);
-		if (shared.url && isShortLink(shared.url) && (!shared.name || !shared.at)) {
-			try {
-				const res = await requestUrl({ url: shared.url, throw: false });
-				const page = readMapsPage(res.text ?? "");
-				return {
-					...shared,
-					name: shared.name || page.name,
-					address: shared.address || page.address,
-					at: shared.at ?? page.at,
-				};
-			} catch {
-				// Offline, or Google didn't answer: go on with what the text says.
+		this.pwWhy = "";
+		if (!shared.url || !isShortLink(shared.url) || (shared.name && shared.at)) return shared;
+		const page = await this.pwFollow(shared.url);
+		return {
+			...shared,
+			name: shared.name || page.name,
+			address: shared.address || page.address,
+			at: shared.at ?? page.at,
+		};
+	}
+
+	/**
+	 * Follows a short link to the place: from the address it leads to (when the phone hands back the
+	 * redirect itself) or the page there. Asked once as is, then as a desktop browser, since Google
+	 * sends different pages to different apps.
+	 */
+	private async pwFollow(url: string): Promise<{ name: string; address: string; at: LatLng | null }> {
+		const tries: Record<string, string>[] = [
+			{},
+			{
+				"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+				"Accept-Language": "en-US,en;q=0.9",
+			},
+		];
+		const seen: string[] = [];
+		let best: { name: string; address: string; at: LatLng | null } = { name: "", address: "", at: null };
+		for (const headers of tries) {
+			let next = url;
+			for (let hop = 0; hop < 4; hop++) {
+				try {
+					const res = await requestUrl({ url: next, headers, throw: false });
+					const location = res.headers?.location ?? res.headers?.Location;
+					if (res.status >= 300 && res.status < 400 && location) {
+						const target = new URL(location, next).toString();
+						const fromUrl = readMapsUrl(target);
+						if (fromUrl.name) return fromUrl;
+						next = target;
+						continue;
+					}
+					const html = res.text ?? "";
+					const found = readMapsPage(html);
+					if (found.name) return found;
+					best = { ...best, at: best.at ?? found.at };
+					seen.push(describePage(res.status, html));
+				} catch (e) {
+					seen.push(`Couldn't reach Google: ${e instanceof Error ? e.message : String(e)}`);
+				}
+				break;
 			}
 		}
-		return shared;
+		this.pwWhy = seen.join(" ");
+		this.plugin.recordProblem("Save a place: reading a Google Maps link", new Error(`${url}: ${this.pwWhy}`));
+		return best;
 	}
 
 	private async pwFind(text: string, status?: HTMLElement): Promise<void> {
@@ -102,8 +143,18 @@ export class SavePlaceModal extends Modal {
 		try {
 			const shared = await this.pwRead(text);
 			this.pwShared = shared;
+			if (!shared.name && shared.at) {
+				// Where it is, but not what: the places right there.
+				const key2 = this.plugin.settings.fsqApiKey.trim();
+				this.pwFound = await searchPlaces(key2, { near: shared.at, limit: 15 });
+				this.pwShowResults(this.pwFound, "Couldn't read the place's name from that link. These are the places at that spot:");
+				return;
+			}
 			if (!shared.name) {
-				this.pwShowResults([], "That link didn't say which place it is. Type its name to search.");
+				this.pwShowResults(
+					[],
+					`Couldn't read which place that link is${this.pwWhy ? ` (${this.pwWhy})` : ""}. Type its name to search, or in Google Maps use Share and copy the whole text rather than just the link.`
+				);
 				return;
 			}
 			this.pwFound = rankFound(await this.pwSearch(shared.name, shared), shared);
