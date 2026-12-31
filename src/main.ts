@@ -1,3 +1,4 @@
+import { SavePlaceModal } from "./checkins/save-place-modal";
 import { Notice, Platform, Plugin, TAbstractFile, WorkspaceLeaf, apiVersion, moment } from "obsidian";
 import { DiagnosticsModal } from "./ui/diagnostics";
 import { JournalModal, openJournal } from "./journal/checkin-modal";
@@ -235,6 +236,15 @@ export default class BetterCalendarsPlugin extends Plugin {
 			id: "check-in",
 			name: "Check in",
 			callback: () => openCheckin(this),
+		});
+		this.addCommand({
+			id: "save-place-from-maps",
+			name: "Save a place from a Google Maps link",
+			callback: () => new SavePlaceModal(this).open(),
+		});
+		// obsidian://better-calendars-save-place?text=<what Google Maps shared> (for Android share automations).
+		this.registerObsidianProtocolHandler("better-calendars-save-place", (params) => {
+			this.app.workspace.onLayoutReady(() => new SavePlaceModal(this, params.text ?? params.url ?? "").open());
 		});
 		this.addCommand({
 			id: "swarm-history",

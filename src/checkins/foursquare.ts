@@ -105,7 +105,7 @@ async function call(
  */
 export async function searchPlaces(
 	apiKey: string,
-	opts: { near: LatLng | null; query?: string; limit?: number }
+	opts: { near: LatLng | null; query?: string; limit?: number; /** A place's address or town, when there are no coordinates. */ nearText?: string }
 ): Promise<FsqPlace[]> {
 	if (!apiKey) throw new FoursquareError("Add your Foursquare API key in the settings first.", 401);
 	const params = new URLSearchParams({ fields: PLACE_FIELDS, limit: String(opts.limit ?? 50) });
@@ -117,6 +117,7 @@ export async function searchPlaces(
 		}
 	}
 	if (opts.query) params.set("query", opts.query);
+	if (!opts.near && opts.nearText?.trim()) params.set("near", opts.nearText.trim());
 	let res: RequestUrlResponse;
 	try {
 		res = await call(

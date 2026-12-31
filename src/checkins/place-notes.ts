@@ -105,8 +105,10 @@ export interface CheckinWrite {
 	tags: string[];
 	/** Projects values to add. */
 	projects: string[];
-	/** The new Visits entry. */
-	visit: string;
+	/** The new Visits entry; none when saving a place for later (from a Google Maps link). */
+	visit?: string;
+	/** The place's Google Maps link as shared, used as its map link. */
+	mapsLink?: string;
 	/** File name for a new note, as edited by the owner (cleaned before use). */
 	noteName?: string;
 	/** A note the owner picked to link this place to (instead of the matching one). */
@@ -172,15 +174,18 @@ function applyVisit(fm: Record<string, unknown>, settings: BetterCalendarsSettin
 	let links = asList(fm[LINK]);
 	if (place.website) links = addMissing(links, [place.website], normalizeUrl);
 	if (!links.some((l) => /google\.[a-z.]+\/maps|maps\.google\.|goo\.gl\/maps|maps\.app\.goo\.gl/i.test(l))) {
-		links.push(googleMapsUrl(place));
+		links.push(w.mapsLink?.trim() || googleMapsUrl(place));
 	}
 	fm[LINK] = links;
 	const rating = (w.rating ?? "").trim();
 	if (rating) fm[RATING] = /^\d+(\.\d+)?$/.test(rating) ? Number(rating) : rating;
 	// The same visit (same date and time) is never recorded twice.
-	const visits = asList(fm[VISITS]);
-	const stamp = w.visit.slice(0, 16);
-	fm[VISITS] = visits.some((v) => v.slice(0, 16) === stamp) ? visits : [...visits, w.visit];
+	if (w.visit) {
+		const visit = w.visit;
+		const visits = asList(fm[VISITS]);
+		const stamp = visit.slice(0, 16);
+		fm[VISITS] = visits.some((v) => v.slice(0, 16) === stamp) ? visits : [...visits, visit];
+	}
 	// One place can have several Foursquare ids (Swarm's old one, the Places API's).
 	const ids = asList(fm[FM_FSQ]);
 	if (!ids.includes(place.id)) ids.push(place.id);

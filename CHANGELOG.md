@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.8.3] - 2026-12-31
+
+- New command "Save a place from a Google Maps link". In Google Maps, tap Share on a place and copy it (or copy its link), then run the command: what you copied is already in the box. It finds the place, best match first, and makes its place note the same way a check-in does (address, Geolink, the Google Maps link you shared in Link), with your tags and rating, but no visit. If you already have a note for it, it fills in what that note is missing. The new note opens when it's saved.
+- For Android automations: `obsidian://better-calendars-save-place?text=…` opens the same thing with the shared text filled in.
+
 ## [1.8.2] - 2026-12-29
 
 - Settings: the same layout as the other plugins. Settings that belong to one part, such as its property names and word lists, are now under **More** in that part (Event notes, Journal, Check-ins and Steps) instead of under Advanced. **Advanced** keeps what's for the whole plugin: the daily note folder, format and template, and Maintenance. Nothing you've set changes.
